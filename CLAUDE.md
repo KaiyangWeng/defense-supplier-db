@@ -7,7 +7,7 @@ This is a group class project for CS3200 Introduction to Databases (Prof. Rachli
 
 The project should also work as a portfolio piece for defense and manufacturing co-op applications, and as a prototype for a possible business idea.
 
-Team: Sijing Deng + [teammate names]. Group number: [XX].
+Team: Sijing Deng, Rohan Parikh, Hudson Hinckley, Myat Hay Thi Ko, Yoni Becker, Kaiyang Weng, Thomas Byass. Group number: 17.
 
 ## Your role
 - Act as a senior engineer and tutor, not just a code generator. Team members want to **learn** database design, ETL, and the defense contracting domain.
@@ -23,8 +23,8 @@ Team: Sijing Deng + [teammate names]. Group number: [XX].
 - **Data:** real primary data is encouraged. **No Kaggle datasets.** Mock data (including AI-generated) is allowed.
 - **AI use:** allowed, but we must clearly explain how AI was used. See "AI usage log" below.
 - **Deliverables:**
-  1. `groupXX_queries_and_output.pdf` — queries with comments and output (not zipped)
-  2. `groupXX_presentation.pdf` — 5–6 slides, PDF not .pptx; one slide must be the EER diagram
+  1. `group17_queries_and_output.pdf` — queries with comments and output (not zipped)
+  2. `group17_presentation.pdf` — 5–6 slides, PDF not .pptx; one slide must be the EER diagram
   3. Supporting code (zip)
   4. Database backup (zip), if manageable
 - **Rubric:** Motivation & Significance 25%, Presentation 25%, Database Design 25%, Functionality & Capability 25%.

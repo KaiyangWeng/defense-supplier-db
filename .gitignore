@@ -7,3 +7,12 @@ data/raw/*
 
 # Mac
 .DS_Store
+
+# Secrets (never commit API keys or DB passwords)
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
