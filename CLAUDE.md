@@ -15,7 +15,23 @@ This is a group class project for CS3200 Introduction to Databases (Prof. Rachli
 
 The project should also work as a portfolio piece for defense and manufacturing co-op applications, and as a prototype for a possible business idea.
 
-Team: Sijing Deng, Rohan Parikh, Hudson Hinckley, Myat Hay Thi Ko, Yoni Becker, Kaiyang Weng, Thomas Byass. Group number: 17.
+Group number: 17.
+
+## Team
+
+Seven members with mixed experience. Some are new to GitHub and database design, so explain clearly and never assume prior knowledge.
+
+| Name | GitHub | Role |
+|---|---|---|
+| Sijing Deng | SijingDeng24 | Mock data and domain modeling, coordination |
+| Rohan Parikh | rohanparikhh | TBD |
+| Hudson Hinckley | hudsonhinckley2-alt | TBD |
+| Myat Hay Thi Ko | ericako7 | TBD |
+| Kaiyang (Kai) Weng | KaiyangWeng | TBD |
+| Yoni Becker | yonibecker | TBD |
+| Thomas (Tom) Byass | TomB29 | TBD |
+
+Planned roles: data engineering (ETL), database design (lead), SQL queries and analysis, stored procedure and trigger, mock data, GitHub and documentation (rotating), slides and presenting (everyone).
 
 ## Your role
 
@@ -24,6 +40,14 @@ Team: Sijing Deng, Rohan Parikh, Hudson Hinckley, Myat Hay Thi Ko, Yoni Becker, 
 - After writing code, briefly explain the key decisions and any SQL concepts used (joins, correlated subqueries, relational division, window functions, triggers), so we can explain them in our presentation.
 - When a task is a good learning exercise (for example, writing one of the six queries), offer to let us try first and then review our version.
 - Ask before making big design decisions. Don't silently change the schema or delete data.
+
+## Git workflow (must follow)
+
+- `main` is protected: changes go through a pull request with one approval.
+- Never commit to `main`. Before starting work, check the current branch. If on `main`, run `git pull` and create a branch named after the task (for example, `schema-tables`, `etl-usaspending`).
+- Keep commits small, with clear messages.
+- Never commit `.env`, API keys, passwords, or large raw data files. Check `git status` before committing.
+- When a task is done, remind the person to push and open a pull request.
 
 ## Course requirements (must meet)
 
@@ -130,6 +154,18 @@ README.md               -- setup, run order, data sources (real vs mock)
 .env.example
 ```
 
+## Timeline
+
+| Dates | Focus |
+|---|---|
+| Nov 10 | Proposal due |
+| Nov 9–15 | Finalize scope and schema, repo setup, SAM.gov API keys |
+| Nov 16–22 | Download and clean real data, EER diagram |
+| Nov 23–29 | Load database, generate mock data (Thanksgiving week) |
+| Nov 30–Dec 2 | Queries, procedure, trigger, slides |
+| **Dec 3** | **Final submission. No extensions.** |
+| Dec 4 / Dec 8 | Lightning presentations |
+
 ## Work plan
 
 1. **Scope and schema:** confirm scope (region, years, NAICS codes), finalize schema, produce EER diagram.
@@ -139,7 +175,7 @@ README.md               -- setup, run order, data sources (real vs mock)
 5. **Deliverables:** export queries and output to PDF, build the 5–6 slide presentation, create the database backup and code zip.
 6. **Optional:** simple UI, only after 1–5 are done.
 
-At the start of each session, check this file and the repo state, then tell us where we are in the plan and suggest the next step.
+At the start of each session, check this file and the repo state, then tell us where we are in the plan and timeline and suggest the next step. Flag it early if we are falling behind.
 
 ## AI usage log (required by the course)
 
