@@ -25,10 +25,10 @@ Seven members with mixed experience. Some are new to GitHub and database design,
 |---|---|---|
 | Sijing Deng | SijingDeng24 | Mock data and domain modeling, coordination |
 | Rohan Parikh | rohanparikhh | TBD |
-| Hudson Hinckley | TBD | TBD |
-| Myat Hay Thi Ko | TBD | TBD |
+| Hudson Hinckley | hudsonhinckley2-alt | TBD |
+| Myat Hay Thi Ko | ericako7 | TBD |
 | Kaiyang (Kai) Weng | KaiyangWeng | TBD |
-| Yoni Becker | TBD | TBD |
+| Yoni Becker | yonibecker | TBD |
 | Thomas (Tom) Byass | TomB29 | TBD |
 
 Planned roles: data engineering (ETL), database design (lead), SQL queries and analysis, stored procedure and trigger, mock data, GitHub and documentation (rotating), slides and presenting (everyone).
