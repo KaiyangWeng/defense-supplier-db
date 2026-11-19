@@ -54,7 +54,9 @@ The EER diagram will be at `docs/eer_diagram.png`.
 
 ## Setup
 
-Requirements: MySQL 8, Python 3, and a free SAM.gov API key.
+**New to the project? Follow the step-by-step guide in [`docs/SETUP.md`](docs/SETUP.md)** (Mac and Windows, with fixes for common errors). Short version:
+
+Requirements: MySQL 8, Python 3, and (only for SAM.gov work) a free SAM.gov API key.
 
 1. Clone the repo and copy the environment template:
    ```bash
