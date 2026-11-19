@@ -180,11 +180,15 @@ These come from `etl/explore_usaspending.py` on the downloaded data. They are re
 
 The raw files are too big for GitHub (single files over 100 MB are rejected, and our rules say never commit raw data). Two options:
 
-1. **Get the shared copy** (fastest): download the zip from the link below, then unzip it:
+1. **Get the shared copy** (fastest). The files are attached to the GitHub Release [`data-2026-11-18`](https://github.com/SijingDeng24/defense-supplier-db/releases/tag/data-2026-11-18). The repo is private, so you must be signed in to GitHub and have accepted your collaborator invite.
+   - [`usaspending_ne_dod_fy22-26.zip`](https://github.com/SijingDeng24/defense-supplier-db/releases/download/data-2026-11-18/usaspending_ne_dod_fy22-26.zip) (39 MB; about 1.1 GB unzipped)
+   - `naics_2022_codes_2_6_digit.xlsx` and `naics_2022_descriptions.xlsx` (on the same release page)
+
+   Click the links in your browser to download, then move the files into the repo and unzip, from the repo folder:
    ```bash
-   unzip usaspending_ne_dod_fy22-26.zip -d data/raw/usaspending_ne_dod_fy22-26
+   mv ~/Downloads/usaspending_ne_dod_fy22-26.zip ~/Downloads/naics_2022_*.xlsx data/raw/
+   unzip data/raw/usaspending_ne_dod_fy22-26.zip -d data/raw/usaspending_ne_dod_fy22-26
    ```
-   **Shared copy:** _link to be added by Sijing_
 
 2. **Re-download it yourself:** go to usaspending.gov → Search → Advanced Search, set the filters in section 4, click Download, and choose Awards + Transactions + Sub-awards. It took about an hour to prepare.
 

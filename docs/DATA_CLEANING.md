@@ -31,6 +31,7 @@ Entries are newest first within each source. "Retrieved" dates matter because US
   - `Contracts_PrimeAwardSummaries_…csv` (507 MB)
   - `Contracts_PrimeTransactions_…csv` (605 MB)
   - `Contracts_Subawards_…csv` (7.8 MB)
+- **Shared copy:** attached to the GitHub Release `data-2026-11-18` (with the two NAICS files), since raw data is not committed to the repo.
 - The first `curl` download was cut off at 77%; it was resumed with `curl -C -` and verified with `unzip -t` (no errors).
 
 An earlier Massachusetts-only download (8 NAICS codes, awards and subawards) was superseded by this one and is not used.
