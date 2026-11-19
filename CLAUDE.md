@@ -33,6 +33,15 @@ Seven members with mixed experience. Some are new to GitHub and database design,
 
 Planned roles: data engineering (ETL), database design (lead), SQL queries and analysis, stored procedure and trigger, mock data, GitHub and documentation (rotating), slides and presenting (everyone).
 
+## Scope (finalized 2026-11-18, issue #6)
+
+- **Real award data:** DoD contracts to recipients in New England (CT, MA, ME, NH, RI, VT), by recipient location.
+- **Shop matching:** Massachusetts (mock shops).
+- **Time:** FY2022–FY2026. Measure spending from transaction `action_date_fiscal_year` and `federal_action_obligation`, never from award-level `total_obligated_amount` (that is a lifetime value).
+- **NAICS (2022):** 332710, 332721, 332722, 336412, 336413. Excluded after checking volume: 333514, 332813, 333511.
+- **Agency:** Department of Defense, all sub-agencies.
+- Known data issues to respect (details in `docs/DATA_CLEANING.md`): NAICS/PSC mismatches, deobligations (negative amounts), one or two vendors dominating some codes, subaward reporting gaps.
+
 ## Your role
 
 - Act as a senior engineer and tutor, not just a code generator. Team members want to **learn** database design, ETL, and the defense contracting domain.
@@ -74,7 +83,7 @@ Planned roles: data engineering (ETL), database design (lead), SQL queries and a
 
 **Real (public):**
 
-- **USAspending.gov** — federal contract awards. Filter to DoD awarding agencies and manufacturing NAICS codes (start with 332710 Machine Shops and related 332/336 codes). Limit scope (for example, Massachusetts and New England, last 5 fiscal years) so the data stays manageable.
+- **USAspending.gov** — federal contract awards. Filter to DoD awarding agencies and manufacturing NAICS codes (start with 332710 Machine Shops and related 332/336 codes). Use the finalized scope below.
 - **SAM.gov** — contract opportunities (solicitations) and public entity registration data (CAGE codes, NAICS, business size). Requires a free API key.
 - **Census NAICS codes** — industry code lookup table.
 
