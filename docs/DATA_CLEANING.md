@@ -1,0 +1,118 @@
+# Data Cleaning Log
+
+This file records where our real data came from, every cleaning decision, and every data-quality issue we found. Real data is messy, and this log is part of the project story.
+
+Entries are newest first within each source. "Retrieved" dates matter because USAspending revises recent records.
+
+---
+
+## U.S. Census Bureau: NAICS reference
+
+### 2026-11-18: Files downloaded
+- **Source:** census.gov/naics → Reference Files → Downloadable Files (2022 NAICS)
+- **Files:** "2-6 digit 2022 Code File" (all hierarchy levels with titles) and "2022 NAICS Descriptions"
+- **Stored as:** `data/raw/naics_2022_codes_2_6_digit.xlsx`, `data/raw/naics_2022_descriptions.xlsx` (gitignored)
+- **Why 2022 NAICS:** FY2022–26 federal awards are coded with 2022 NAICS. The Census site announces proposed 2027 updates, which are not yet in effect.
+- **Cleaning:** not done yet (issue #11).
+
+---
+
+## USAspending.gov: DoD contract awards
+
+### 2026-11-18: Download settings (New England, the data we use)
+- **Tool:** usaspending.gov Advanced Search → Download (manual; the link is temporary, so it is not recorded here)
+- **Data selected:** Awards, Transactions, Sub-awards
+- **Fiscal years:** FY2022–FY2026
+- **Award types:** BPA Calls, Purchase Orders, Delivery Orders, Definitive Contracts (Contract IDVs excluded, to avoid double-counting money that also appears in the orders placed under them)
+- **Awarding agency:** Department of Defense (all sub-agencies)
+- **Recipient location:** CT, MA, ME, NH, RI, VT
+- **NAICS (5):** 332710, 332721, 332722, 336412, 336413
+- **Delivered file:** `PrimeAwardTransactionsAndSubawards_2026-11-18_H20M26S15061198.zip`, unzipped to `data/raw/usaspending_ne_dod_fy22-26/` (gitignored, about 1.1 GB unzipped)
+  - `Contracts_PrimeAwardSummaries_…csv` (507 MB)
+  - `Contracts_PrimeTransactions_…csv` (605 MB)
+  - `Contracts_Subawards_…csv` (7.8 MB)
+- The first `curl` download was cut off at 77%; it was resumed with `curl -C -` and verified with `unzip -t` (no errors).
+
+An earlier Massachusetts-only download (8 NAICS codes, awards and subawards) was superseded by this one and is not used.
+
+### 2026-11-18: Row counts do not match the download dialog
+| File | Download dialog | Rows in file | Note |
+|---|---|---|---|
+| Awards | 258,899 | 258,899 | Exact match |
+| Transactions | 294,072 | 292,749 | 1,323 fewer |
+| Subawards | 59,033 | 5,995 | About 10× fewer |
+
+The download status API reported 557,643 total rows, which matches the files, so the dialog's counts were the outlier. Subaward rows are spread evenly over FY2022–26 (1,034–1,290 per year), so the gap is not caused by date filtering.
+
+**Likely explanation (to confirm):** every one of the 497 subrecipients is located in New England, which suggests the recipient-location filter was applied to the *subcontractor's* location in the subaward file. If so, the file means "New England companies receiving subcontracts on DoD prime contracts in our NAICS codes", which is the set we want.
+
+**Decision:** use the files as delivered.
+
+### 2026-11-18: Award-level totals are lifetime values
+`total_obligated_amount` in the awards file covers a contract's whole life, including years before FY2022. Example: award N0001918C1021 (awarded FY2018) appears because it had FY2022–26 activity, but its total includes earlier obligations.
+
+| NAICS | Lifetime award totals | FY2022–26 transactions | Overstatement |
+|---|---|---|---|
+| 332710 | $74,276,687 | $25,087,110 | 3.0× |
+| 332721 | $2,836,206 | $2,544,467 | 1.1× |
+| 332722 | $770,457,975 | $750,805,425 | 1.03× |
+| 336412 | $63,498,914,701 | $35,642,894,848 | 1.8× |
+| 336413 | $17,167,993,999 | $12,365,641,126 | 1.4× |
+
+**Decision:** all spending figures come from the transactions file: sum `federal_action_obligation` where `action_date_fiscal_year` is 2022–2026. The awards file is used for contract details only.
+
+### 2026-11-18: NAICS and PSC can disagree
+The NAICS code on an award is the contracting officer's industry classification for the solicitation; the Product or Service Code (PSC) describes what was bought. Example: award FA810921C0001 to PTC Inc. ($95.1M obligated) is coded NAICS 336413 (Other Aircraft Parts) but PSC 7A21 (business application software).
+
+Share of FY2022–26 obligations under service PSCs (starting with a letter) or IT PSCs (starting with 7):
+
+| NAICS | Service PSC share | IT PSC share |
+|---|---|---|
+| 332710 | 18.6% | 0.1% |
+| 332721 | 0.3% | 0.0% |
+| 332722 | 0.0% | 0.0% |
+| 336412 | 6.3% | 0.0% |
+| 336413 | **47.7%** | 1.1% |
+
+**Decision:** keep all rows and store PSC with each award, so queries can show results with and without service/IT PSCs. Dropping almost half of 336413's money is a decision for the analysis step, made openly, not in the ETL.
+
+### 2026-11-18: Negative and zero obligations (deobligations)
+Some recipients have negative totals (for example −$5,270 and −$7,001 in the Massachusetts machine-shop and precision-turned searches). Negative amounts are deobligations: money taken back from a contract.
+
+**Decision:** keep them in dollar totals (they are real), but count a recipient as an active supplier only if its FY2022–26 total is positive.
+
+### 2026-11-18: Same company under several names or IDs
+Raytheon Company appeared twice in the Massachusetts machine-shop recipient list, most likely as two registrations (two UEIs).
+
+**Decision:** count recipients by `recipient_uei`, not by name. Parent-company grouping (`recipient_parent_uei`) can be added for concentration analysis if needed.
+
+### 2026-11-18: Vendors whose names don't match the NAICS code
+Some recipients under manufacturing codes do not sound like manufacturers, for example Clean Harbors Environmental Services and Atrenne Computing Solutions under 332710, and Noble Supply & Logistics (about $349M of Massachusetts 332722 spending, largely DLA delivery orders). RTX Corporation is the top 332722 recipient across New England (49%), which is also unexpected for a fastener code.
+
+**Decision:** not cleaned yet. To be checked against SAM.gov entity data (issue #10) before presenting any of these as manufacturers.
+
+### 2026-11-18: NAICS codes dropped for low volume
+Checked in Advanced Search (DoD, FY2022–26, contracts). Retrieved 2026-11-18.
+
+| NAICS | Massachusetts | New England | Decision |
+|---|---|---|---|
+| 333514 Special Die and Tool, Jig, Fixture | $0 (no awards) | $43,426 | Dropped |
+| 332813 Electroplating, Anodizing | $103,440 | $241,136 | Dropped |
+| 333511 Industrial Mold | $402,930 | $416,639 | Dropped |
+
+Finishing codes (332811/332812/332813) describe services done "for the trade"; a shop that also finishes its own parts is classified by the product it makes. Finishing is therefore modeled as a capability, not a NAICS code.
+
+### 2026-11-18: Scope-check results (New England, FY2022–26 transactions)
+Produced by `etl/explore_usaspending.py`; saved summary in `data/processed/scope_check_naics_summary.csv`.
+
+| NAICS | Obligations | Awards | Recipients (positive total) | Top-3 share | Top recipient |
+|---|---|---|---|---|---|
+| 336412 | $35,642,894,848 | 9,796 | 93 | 99.3% | RTX Corporation (77.0%) |
+| 336413 | $12,365,641,126 | 31,107 | 197 | 86.0% | RTX Corporation (43.7%) |
+| 332722 | $750,805,425 | 217,610 | 173 | 96.2% | RTX Corporation (49.2%) |
+| 332710 | $25,087,110 | 217 | 63 | 53.3% | Coronet Machinery Corp. (23.5%) |
+| 332721 | $2,544,467 | 173 | 24 | 68.6% | B S T Systems, Inc. (34.5%) |
+
+Massachusetts-only comparison (Advanced Search, retrieved 2026-11-18): 332710 had 122 awards and about 30 recipients; 332721 had 108 awards and only 8 recipients. That is why the award data scope was widened to New England.
+
+Business size (contracting officer's determination) has two values: `SMALL BUSINESS` (239,550 transactions, $682,924,003) and `OTHER THAN SMALL BUSINESS` (53,199 transactions, $48,104,048,973).

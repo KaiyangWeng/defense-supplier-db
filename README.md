@@ -7,14 +7,33 @@ A MySQL database that:
 1. **Matches** small Massachusetts machine shops to open Department of Defense (DoD) solicitations they are actually qualified for, based on active certifications and manufacturing capabilities.
 2. **Analyzes** where DoD manufacturing money goes: supplier concentration, sole-source dependencies, and categories with no qualified supplier.
 
-> **Status:** early setup. The schema, ETL scripts, and queries are not written yet. This README will be updated as each piece lands.
+> **Status:** scope finalized and real award data downloaded. The schema, load scripts, and queries are not written yet. This README will be updated as each piece lands.
 
 ## Scope
 
-- **Region:** Massachusetts (possibly New England later)
-- **Time:** last 5 fiscal years
-- **Industries:** NAICS 332710 (Machine Shops) plus 5–8 related precision manufacturing codes
-- **Agencies:** Army, Navy, Air Force, Defense Logistics Agency
+Finalized on 2026-11-18 (issue #6). The evidence behind each choice is in `docs/DATA_CLEANING.md`.
+
+| Dimension | Decision |
+|---|---|
+| **Real award data** | DoD contracts to recipients located in **New England** (CT, MA, ME, NH, RI, VT), by recipient location |
+| **Shop matching** | **Massachusetts** shops (mock data) |
+| **Time** | FY2022–FY2026. Spending is measured from transaction action dates, because award-level totals are lifetime values. |
+| **Agency** | Department of Defense, all sub-agencies (Army, Navy, Air Force, DLA, and others) |
+| **Award types** | Definitive contracts, purchase orders, delivery orders, BPA calls (IDV parent vehicles excluded) |
+
+**NAICS codes (2022 NAICS):**
+
+| Code | Title | Why it's in scope |
+|---|---|---|
+| 332710 | Machine Shops | Anchor code: small CNC job shops |
+| 332721 | Precision Turned Product Manufacturing | Closest neighbor to machine shops |
+| 332722 | Bolt, Nut, Screw, Rivet, and Washer Manufacturing | Large DLA spare-parts spending |
+| 336412 | Aircraft Engine and Engine Parts Manufacturing | Where most DoD machining money goes |
+| 336413 | Other Aircraft Parts and Auxiliary Equipment Manufacturing | Airframe parts made by precision suppliers |
+
+**Considered and excluded:** 333514 (dies, tools, jigs, fixtures), 332813 (electroplating, anodizing), and 333511 (industrial molds). Each had too little DoD spending, even across New England. Finishing processes such as anodizing are modeled as shop **capabilities** instead, because NAICS classifies a shop by the product it makes, not by its finishing steps.
+
+**Why New England and not just Massachusetts:** in Massachusetts alone, Precision Turned Products had only 7 vendors over five years, too few for a meaningful concentration analysis. Across New England it has 24, and Machine Shops grows from about 30 to 63 vendors. The proposal already allowed this expansion.
 
 ## Data sources: real vs. mock
 
@@ -42,12 +61,22 @@ Requirements: MySQL 8, Python 3, and a free SAM.gov API key.
    cp .env.example .env
    ```
 2. Fill in `SAM_API_KEY` and your MySQL credentials in `.env`. Never commit this file.
-3. Install Python dependencies (a `requirements.txt` will be added with the ETL scripts).
+3. Create a Python virtual environment and install the dependencies (`.venv` is gitignored):
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+4. Install MySQL 8 and MySQL Workbench, then check that Python can connect using your `.env` settings:
+   ```bash
+   python etl/check_db.py
+   ```
+   Add `--create` to create the empty project database if it doesn't exist yet.
 
 ## Run order (planned)
 
 1. `sql/schema.sql`: create the tables
-2. `etl/download_*.py`: fetch raw data into `data/raw/`
+2. `etl/download_*.py`: fetch raw data into `data/raw/`. The USAspending data currently comes from a manual Advanced Search download; the exact settings are in `docs/DATA_CLEANING.md`.
 3. `etl/clean_*.py`: clean and transform into `data/processed/`
 4. `etl/load.py`: load the real data into MySQL
 5. `etl/generate_mock.py`: generate and load the mock data
