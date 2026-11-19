@@ -44,7 +44,7 @@ An earlier Massachusetts-only download (8 NAICS codes, awards and subawards) was
 
 The download status API reported 557,643 total rows, which matches the files, so the dialog's counts were the outlier. Subaward rows are spread evenly over FY2022–26 (1,034–1,290 per year), so the gap is not caused by date filtering.
 
-**Likely explanation (to confirm):** every one of the 497 subrecipients is located in New England, which suggests the recipient-location filter was applied to the *subcontractor's* location in the subaward file. If so, the file means "New England companies receiving subcontracts on DoD prime contracts in our NAICS codes", which is the set we want.
+**Explanation (confirmed 2026-11-19):** in the subaward file, the recipient-location filter applies to the *subcontractor's* location. All 497 subrecipients are in New England, while the prime contractors are spread across the country (top prime states by subaward rows: CT 1,481; NY 945; TX 771; AZ 647; IN 347; MA 278; FL 271; MO 235; CA 211; NH 210). So the file means "New England companies receiving subcontracts on DoD prime contracts in our NAICS codes, with primes anywhere in the U.S." That is the set we want for studying small New England suppliers. It also explains the gap: the dialog count most likely covered a different set of subawards.
 
 **Decision:** use the files as delivered.
 
