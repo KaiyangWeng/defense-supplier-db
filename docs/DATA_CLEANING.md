@@ -117,3 +117,54 @@ Produced by `etl/explore_usaspending.py`; saved summary in `data/processed/scope
 Massachusetts-only comparison (Advanced Search, retrieved 2026-11-18): 332710 had 122 awards and about 30 recipients; 332721 had 108 awards and only 8 recipients. That is why the award data scope was widened to New England.
 
 Business size (contracting officer's determination) has two values: `SMALL BUSINESS` (239,550 transactions, $682,924,003) and `OTHER THAN SMALL BUSINESS` (53,199 transactions, $48,104,048,973).
+
+---
+
+## Cleaned table CSVs (all sources)
+
+### 2026-11-21: Raw files cleaned into one CSV per table (issues #9, #11)
+- **Scripts:** `etl/clean_naics.py`, then `etl/clean_usaspending.py` (run from the repo root).
+- **Output:** `data/processed/`. Every table has `data_source = 'REAL'`.
+- **Large files:** `contract_award.csv` (78 MB) and `award_transaction.csv` (39 MB) are gitignored. Rerun the script, or download all cleaned CSVs from the GitHub Release `data-processed-2026-11-21`.
+
+| Table | Rows | Built from | Notes |
+|---|---|---|---|
+| `naics_code` | 2,125 | Census code + description files | Full hierarchy with `parent_code` (332710 → 33271 → 3327 → 332 → 31-33). `in_scope = 1` for our 5 codes. |
+| `agency` | 7 | Transactions | DoD sub-agencies: Army, Navy, Air Force, DLA, DCMA, SOCOM, DISA |
+| `contracting_office` | 197 | Transactions | Each office belongs to one sub-agency |
+| `psc` | 274 | Awards + transactions | 43 service PSCs, 11 IT PSCs, flagged with `is_service` and `is_it` |
+| `company` | 860 | Transactions + subawards | One row per UEI |
+| `contract_award` | 258,903 | Awards (+ 4 rebuilt, see below) | Contract details only, not used for spending totals |
+| `award_transaction` | 292,749 | Transactions | All spending numbers come from this table |
+| `subaward` | 5,995 | Subawards | Subcontracts received by New England companies |
+
+**NAICS cleaning.** One blank row was dropped (2,126 → 2,125). Codes are kept as text. Sector codes can be ranges (31-33, 44-45, 48-49), so a 3-digit code's parent is the sector whose range contains its first two digits. Every parent code exists in the table. 154 codes have no text in the descriptions file (not investigated yet).
+
+Rows per level: 20 sectors, 96 three-digit, 308 four-digit, 689 five-digit, 1,012 six-digit.
+
+**Companies.** Identified by UEI only, never by name. 24 UEIs have more than one name spelling; we keep the name from the most recent prime transaction. The table includes three groups, which overlap:
+- 423 New England prime recipients (from transactions)
+- 497 New England subawardees (from subawards)
+- 94 "upstream" primes only: companies outside New England whose contracts our subawardees work under. They are needed as foreign keys for `subaward.prime_uei`.
+
+154 companies are both a New England prime recipient and a New England subawardee.
+
+**Awards missing from the awards file.** 8 transactions ($410,424.44, all NAICS 336413) point to 4 awards that are not in the awards file. Dropping them would lose real money and the 336413 total would not match. Instead, we rebuilt a minimal award row for each from its transactions (PIID, recipient, NAICS, PSC, agency, office, dates) and marked it `record_origin = 'transactions_only'`. All other awards have `record_origin = 'awards_file'`.
+
+**Transactions.** No rows outside FY2022-26, no duplicate keys, no blank amounts. 17,351 negative obligations (deobligations) are kept. Business size (the contracting officer's determination) stays on the transaction, because it is recorded per action.
+
+**Subawards.** `subaward_sam_report_id` is unique and never blank, so it can be the primary key. Only 1,912 of 5,995 subawards have a prime contract in our `contract_award` table, because most primes are outside New England. So `prime_award_key` is stored but **cannot be a foreign key**. Subawards link to the prime company through `prime_uei → company`.
+
+**Checks.**
+- Foreign keys: 0 broken links for award → company, PSC, agency, office, and subaward → company (both subawardee and prime).
+- Totals: FY2022-26 obligations per NAICS, from `award_transaction` joined to `contract_award`, match the scope-check table above for all 5 codes.
+
+| NAICS | Cleaned total |
+|---|---|
+| 332710 | $25,087,110 |
+| 332721 | $2,544,467 |
+| 332722 | $750,805,425 |
+| 336412 | $35,642,894,848 |
+| 336413 | $12,365,641,126 |
+
+**Environment fix.** `etl/explore_usaspending.py` failed on pandas 2.1 (the `include_groups` argument needs pandas 2.2+). `requirements.txt` now asks for `pandas>=2.2` and adds `openpyxl`, which is needed to read the NAICS Excel files.
