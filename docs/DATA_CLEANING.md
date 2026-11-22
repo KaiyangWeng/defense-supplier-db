@@ -168,3 +168,41 @@ Rows per level: 20 sectors, 96 three-digit, 308 four-digit, 689 five-digit, 1,01
 | 336413 | $12,365,641,126 |
 
 **Environment fix.** `etl/explore_usaspending.py` failed on pandas 2.1 (the `include_groups` argument needs pandas 2.2+). `requirements.txt` now asks for `pandas>=2.2` and adds `openpyxl`, which is needed to read the NAICS Excel files.
+
+---
+
+## SAM.gov: opportunities and entities
+
+### 2026-11-21/22: Downloaded and cleaned (issue #10)
+- **Scripts:** `etl/download_sam.py` (official SAM.gov APIs, key read from `.env`), `etl/clean_sam.py`.
+- **Rate limit:** a personal key for a non-federal user with no SAM role gets 10 requests per day. We used 10 on 11-21 (opportunities) and 2 on 11-22 (entities).
+- **Raw files:** `data/raw/sam/` (gitignored). The full New England entity extract is NOT shared: we only keep our own companies, and SAM.gov's terms limit sharing D&B-sourced data in bulk.
+
+**Opportunities** (Opportunities API v2, posted 2025-11-22 to 2026-11-21, one query per NAICS code)
+- 4,245 notices downloaded; 84 non-DoD notices dropped; 4,161 kept in `opportunity.csv`.
+- The API's `offset` is a page index, not a record count. Our first run used `offset=1000` and got only 1,000 of 2,530 records for 336413; fixed and re-downloaded.
+- `is_biddable` = Solicitation or Combined Synopsis/Solicitation (2,478). `is_open` = active and the response deadline is after the run time (767 on 2026-11-21).
+- `has_set_aside` excludes "No Set aside used" (875 real set-asides; 749 are total small-business set-asides).
+- Point-of-contact names, emails and phones are not stored.
+- `agency_code` (2nd part of `fullParentPathCode`) matches our `agency` table with 0 broken links. `psc_code` is NOT a foreign key: 1,617 values are 2-digit product groups (e.g. `59`). `office_code` is NOT a foreign key: 230 don't match, and some are names (e.g. `DLA AVIATION`).
+- Place of performance is mostly blank (363 of 4,161; 0 in Massachusetts), so `office_state` is kept for location-based scoring.
+- **The public API has no field for required certifications (AS9100, ITAR, CMMC) or capabilities.** `opportunity_requirement` must be mock data.
+
+**Entities** (Entity Management API v3, extract mode: one file of every registered entity in CT, MA, ME, NH, RI, VT)
+- Extract: 81,671 entities. Of our 766 New England companies, 713 were found (643 active, 70 inactive). The other 53 have expired or incomplete registrations, or moved.
+- `company_sam.csv` (713 rows): registration status, CAGE, legal name, primary NAICS, small-business status for that NAICS, business types, `is_manufacturer`.
+- `is_manufacturer` comes from SAM business types ("Manufacturer of Goods"): 309 yes, 404 no. `organizationStructureDesc` was not used because it mixes in legal forms such as "Subchapter S Corporation".
+- `company_naics.csv` (3,735 rows): every NAICS code each company registered, with the SBA small-business flag. 4 rows dropped because their codes (333314, 333999, 441228) are not in the 2022 NAICS table, most likely older 2017 codes.
+- `small_for_primary_naics` has a value `E` for 19 companies; its meaning is not confirmed yet, so it is kept as is.
+- 25 records are sourced from D&B; if their names or addresses are shown, credit D&B.
+
+**Odd vendors from the scope check, now resolved:**
+| Vendor | SAM says | Meaning |
+|---|---|---|
+| Clean Harbors Environmental Services | not a manufacturer, primary NAICS 562211 (hazardous waste) | services firm |
+| Atrenne Computing Solutions | manufacturer, primary NAICS 334111 (computers) | manufacturer, but not of machined parts |
+| Noble Supply & Logistics | not a manufacturer, primary NAICS 339999 | distributor |
+| RTX Corporation | manufacturer, primary NAICS 336412 (aircraft engines) | engine maker winning fastener-coded contracts |
+
+Takeaway: a contract's NAICS code describes what was bought, not what the vendor is. Queries about "manufacturers" should use `company.is_manufacturer` or `company_naics`, not the contract's NAICS alone.
+

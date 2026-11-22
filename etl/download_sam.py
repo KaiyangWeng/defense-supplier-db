@@ -1,7 +1,8 @@
 """Download SAM.gov data through the official public API (issue #10).
 
-Right now this downloads contract OPPORTUNITIES. Entity data will be added as a
-second step.
+Two kinds of data:
+  1. Contract OPPORTUNITIES (default)
+  2. ENTITY registrations, through the Entity Management API's extract mode
 
 Opportunities API (docs: https://open.gsa.gov/api/get-opportunities-public-api/):
   - endpoint https://api.sam.gov/opportunities/v2/search
@@ -13,12 +14,24 @@ Opportunities API (docs: https://open.gsa.gov/api/get-opportunities-public-api/)
 The API key is read from .env (SAM_API_KEY) and is never printed or saved.
 SAM.gov terms: use the official API only (no scraping), never share your key.
 
+Entity Management API (docs: https://open.gsa.gov/api/entity-api/):
+  - a personal key for a non-federal user with no SAM role gets 10 requests/day
+  - normal queries return only 10 records per page, far too slow for us
+  - extract mode (format=json) returns ONE file with up to 1,000,000 records, in
+    2 requests: one to ask for the file, one to download it when it is ready
+  - we ask for every registered entity in the 6 New England states and keep only
+    our companies when cleaning (etl/clean_sam.py)
+
 Output (gitignored, raw data):
     data/raw/sam/opportunities_<naics>.json   one file per NAICS code
+    data/raw/sam/entity_extract_url.txt       download link for the entity file (no key)
+    data/raw/sam/entities_new_england.*       the entity file
 
 Usage (from the repo root):
-    python etl/download_sam.py
-    python etl/download_sam.py --naics 332710        # just one code
+    python etl/download_sam.py                       # opportunities, all 5 NAICS
+    python etl/download_sam.py --naics 332710        # opportunities, one code
+    python etl/download_sam.py --entities request    # entities step 1 (1 request)
+    python etl/download_sam.py --entities fetch      # entities step 2 (1 request), wait a while after step 1
 """
 
 from __future__ import annotations
@@ -26,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -35,6 +49,9 @@ import requests
 from dotenv import load_dotenv
 
 API_URL = "https://api.sam.gov/opportunities/v2/search"
+ENTITY_URL = "https://api.sam.gov/entity-information/v3/entities"
+NEW_ENGLAND = ["MA", "CT", "RI", "NH", "VT", "ME"]
+EXTRACT_URL_FILE = Path("data/raw/sam/entity_extract_url.txt")
 OUT_DIR = Path("data/raw/sam")
 NAICS_CODES = ["332710", "332721", "332722", "336412", "336413"]
 PAGE_SIZE = 1000          # API maximum
@@ -106,13 +123,63 @@ def download_naics(key: str, naics: str, posted_from: str, posted_to: str, count
     print(f"  saved {len(records):,} records -> {path}")
 
 
+def request_entity_extract(key: str) -> None:
+    """Step 1: ask SAM.gov to build one file with every registered entity in New England."""
+    params = {
+        "api_key": key,
+        "physicalAddressProvinceOrStateCode": "~".join(NEW_ENGLAND),  # ~ means OR
+        "includeSections": "entityRegistration,coreData,assertions",
+        "format": "JSON",
+    }
+    response = requests.get(ENTITY_URL, params=params, timeout=120)
+    if response.status_code == 429:
+        sys.exit("STOP: daily request limit reached (HTTP 429). Try again tomorrow.")
+    text = response.text
+    match = re.search(r"https://[^\s\"']*REPLACE_WITH_API_KEY[^\s\"']*", text)
+    if response.status_code != 200 or not match:
+        sys.exit(f"STOP: HTTP {response.status_code}, no download link found. Response:\n{text[:800]}")
+    EXTRACT_URL_FILE.write_text(match.group(0))  # the link has a placeholder, not the key
+    print("Extract requested. Download link saved to", EXTRACT_URL_FILE)
+    print("Large files take time to build. Wait 15-30 minutes, then run:")
+    print("    python etl/download_sam.py --entities fetch")
+
+
+def fetch_entity_extract(key: str) -> None:
+    """Step 2: download the file built in step 1."""
+    if not EXTRACT_URL_FILE.exists():
+        sys.exit("No download link yet. Run: python etl/download_sam.py --entities request")
+    url = EXTRACT_URL_FILE.read_text().strip().replace("REPLACE_WITH_API_KEY", key)
+    response = requests.get(url, timeout=600)
+    body = response.content
+    if response.status_code != 200 or b"not generated yet" in body[:500].lower() or b"in progress" in body[:500].lower():
+        print(f"HTTP {response.status_code}: {body[:400].decode('utf-8', 'replace')}")
+        sys.exit("The file is not ready (or the link expired). Wait and run --entities fetch again.")
+    if body[:2] == b"PK":
+        out = OUT_DIR / "entities_new_england.zip"
+    elif body[:2] == b"\x1f\x8b":
+        out = OUT_DIR / "entities_new_england.json.gz"
+    else:
+        out = OUT_DIR / "entities_new_england.json"
+    out.write_bytes(body)
+    print(f"Saved {len(body) / 1e6:,.1f} MB -> {out}")
+    print("Next: python etl/clean_sam.py")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--naics", nargs="*", default=NAICS_CODES, help="NAICS codes to download")
+    parser.add_argument("--entities", choices=["request", "fetch"], help="entity extract: step 1 or step 2")
     args = parser.parse_args()
 
     key = get_api_key()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    if args.entities == "request":
+        request_entity_extract(key)
+        return
+    if args.entities == "fetch":
+        fetch_entity_extract(key)
+        return
 
     # The API allows at most 1 year between postedFrom and postedTo.
     today = date.today()
