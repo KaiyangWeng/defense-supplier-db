@@ -1,0 +1,8 @@
+agency_code,agency_name,parent_agency_code,parent_agency_name,data_source
+1700,Department of the Navy,097,Department of Defense,REAL
+2100,Department of the Army,097,Department of Defense,REAL
+5700,Department of the Air Force,097,Department of Defense,REAL
+9763,Defense Contract Management Agency,097,Department of Defense,REAL
+97AK,Defense Information Systems Agency,097,Department of Defense,REAL
+97AS,Defense Logistics Agency,097,Department of Defense,REAL
+97ZS,U.S. Special Operations Command,097,Department of Defense,REAL

@@ -16,3 +16,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Large cleaned tables (regenerate with etl/clean_usaspending.py, or download from the Release)
+data/processed/contract_award.csv
+data/processed/award_transaction.csv

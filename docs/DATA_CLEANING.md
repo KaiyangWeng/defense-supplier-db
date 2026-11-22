@@ -117,3 +117,92 @@ Produced by `etl/explore_usaspending.py`; saved summary in `data/processed/scope
 Massachusetts-only comparison (Advanced Search, retrieved 2026-11-18): 332710 had 122 awards and about 30 recipients; 332721 had 108 awards and only 8 recipients. That is why the award data scope was widened to New England.
 
 Business size (contracting officer's determination) has two values: `SMALL BUSINESS` (239,550 transactions, $682,924,003) and `OTHER THAN SMALL BUSINESS` (53,199 transactions, $48,104,048,973).
+
+---
+
+## Cleaned table CSVs (all sources)
+
+### 2026-11-21: Raw files cleaned into one CSV per table (issues #9, #11)
+- **Scripts:** `etl/clean_naics.py`, then `etl/clean_usaspending.py` (run from the repo root).
+- **Output:** `data/processed/`. Every table has `data_source = 'REAL'`.
+- **Large files:** `contract_award.csv` (78 MB) and `award_transaction.csv` (39 MB) are gitignored. Rerun the script, or download all cleaned CSVs from the GitHub Release `data-processed-2026-11-21`.
+
+| Table | Rows | Built from | Notes |
+|---|---|---|---|
+| `naics_code` | 2,125 | Census code + description files | Full hierarchy with `parent_code` (332710 → 33271 → 3327 → 332 → 31-33). `in_scope = 1` for our 5 codes. |
+| `agency` | 7 | Transactions | DoD sub-agencies: Army, Navy, Air Force, DLA, DCMA, SOCOM, DISA |
+| `contracting_office` | 197 | Transactions | Each office belongs to one sub-agency |
+| `psc` | 274 | Awards + transactions | 43 service PSCs, 11 IT PSCs, flagged with `is_service` and `is_it` |
+| `company` | 860 | Transactions + subawards | One row per UEI |
+| `contract_award` | 258,903 | Awards (+ 4 rebuilt, see below) | Contract details only, not used for spending totals |
+| `award_transaction` | 292,749 | Transactions | All spending numbers come from this table |
+| `subaward` | 5,995 | Subawards | Subcontracts received by New England companies |
+
+**NAICS cleaning.** One blank row was dropped (2,126 → 2,125). Codes are kept as text. Sector codes can be ranges (31-33, 44-45, 48-49), so a 3-digit code's parent is the sector whose range contains its first two digits. Every parent code exists in the table. 154 codes have no text in the descriptions file (not investigated yet).
+
+Rows per level: 20 sectors, 96 three-digit, 308 four-digit, 689 five-digit, 1,012 six-digit.
+
+**Companies.** Identified by UEI only, never by name. 24 UEIs have more than one name spelling; we keep the name from the most recent prime transaction. The table includes three groups, which overlap:
+- 423 New England prime recipients (from transactions)
+- 497 New England subawardees (from subawards)
+- 94 "upstream" primes only: companies outside New England whose contracts our subawardees work under. They are needed as foreign keys for `subaward.prime_uei`.
+
+154 companies are both a New England prime recipient and a New England subawardee.
+
+**Awards missing from the awards file.** 8 transactions ($410,424.44, all NAICS 336413) point to 4 awards that are not in the awards file. Dropping them would lose real money and the 336413 total would not match. Instead, we rebuilt a minimal award row for each from its transactions (PIID, recipient, NAICS, PSC, agency, office, dates) and marked it `record_origin = 'transactions_only'`. All other awards have `record_origin = 'awards_file'`.
+
+**Transactions.** No rows outside FY2022-26, no duplicate keys, no blank amounts. 17,351 negative obligations (deobligations) are kept. Business size (the contracting officer's determination) stays on the transaction, because it is recorded per action.
+
+**Subawards.** `subaward_sam_report_id` is unique and never blank, so it can be the primary key. Only 1,912 of 5,995 subawards have a prime contract in our `contract_award` table, because most primes are outside New England. So `prime_award_key` is stored but **cannot be a foreign key**. Subawards link to the prime company through `prime_uei → company`.
+
+**Checks.**
+- Foreign keys: 0 broken links for award → company, PSC, agency, office, and subaward → company (both subawardee and prime).
+- Totals: FY2022-26 obligations per NAICS, from `award_transaction` joined to `contract_award`, match the scope-check table above for all 5 codes.
+
+| NAICS | Cleaned total |
+|---|---|
+| 332710 | $25,087,110 |
+| 332721 | $2,544,467 |
+| 332722 | $750,805,425 |
+| 336412 | $35,642,894,848 |
+| 336413 | $12,365,641,126 |
+
+**Environment fix.** `etl/explore_usaspending.py` failed on pandas 2.1 (the `include_groups` argument needs pandas 2.2+). `requirements.txt` now asks for `pandas>=2.2` and adds `openpyxl`, which is needed to read the NAICS Excel files.
+
+---
+
+## SAM.gov: opportunities and entities
+
+### 2026-11-21/22: Downloaded and cleaned (issue #10)
+- **Scripts:** `etl/download_sam.py` (official SAM.gov APIs, key read from `.env`), `etl/clean_sam.py`.
+- **Rate limit:** a personal key for a non-federal user with no SAM role gets 10 requests per day. We used 10 on 11-21 (opportunities) and 2 on 11-22 (entities).
+- **Raw files:** `data/raw/sam/` (gitignored). The full New England entity extract is NOT shared: we only keep our own companies, and SAM.gov's terms limit sharing D&B-sourced data in bulk.
+
+**Opportunities** (Opportunities API v2, posted 2025-11-22 to 2026-11-21, one query per NAICS code)
+- 4,245 notices downloaded; 84 non-DoD notices dropped; 4,161 kept in `opportunity.csv`.
+- The API's `offset` is a page index, not a record count. Our first run used `offset=1000` and got only 1,000 of 2,530 records for 336413; fixed and re-downloaded.
+- `is_biddable` = Solicitation or Combined Synopsis/Solicitation (2,478). `is_open` = active and the response deadline is after the run time (767 on 2026-11-21).
+- `has_set_aside` excludes "No Set aside used" (875 real set-asides; 749 are total small-business set-asides).
+- Point-of-contact names, emails and phones are not stored.
+- `agency_code` (2nd part of `fullParentPathCode`) matches our `agency` table with 0 broken links. `psc_code` is NOT a foreign key: 1,617 values are 2-digit product groups (e.g. `59`). `office_code` is NOT a foreign key: 230 don't match, and some are names (e.g. `DLA AVIATION`).
+- Place of performance is mostly blank (363 of 4,161; 0 in Massachusetts), so `office_state` is kept for location-based scoring.
+- **The public API has no field for required certifications (AS9100, ITAR, CMMC) or capabilities.** `opportunity_requirement` must be mock data.
+
+**Entities** (Entity Management API v3, extract mode: one file of every registered entity in CT, MA, ME, NH, RI, VT)
+- Extract: 81,671 entities. Of our 766 New England companies, 713 were found (643 active, 70 inactive). The other 53 have expired or incomplete registrations, or moved.
+- `company_sam.csv` (713 rows): registration status, CAGE, legal name, primary NAICS, small-business status for that NAICS, business types, `is_manufacturer`.
+- `is_manufacturer` comes from SAM business types ("Manufacturer of Goods"): 309 yes, 404 no. `organizationStructureDesc` was not used because it mixes in legal forms such as "Subchapter S Corporation".
+- `company_naics.csv` (3,735 rows): every NAICS code each company registered, with the SBA small-business flag. 4 rows dropped because their codes (333314, 333999, 441228) are not in the 2022 NAICS table, most likely older 2017 codes.
+- `small_for_primary_naics` has a value `E` for 19 companies; its meaning is not confirmed yet, so it is kept as is.
+- 25 records are sourced from D&B; if their names or addresses are shown, credit D&B.
+
+**Odd vendors from the scope check, now resolved:**
+| Vendor | SAM says | Meaning |
+|---|---|---|
+| Clean Harbors Environmental Services | not a manufacturer, primary NAICS 562211 (hazardous waste) | services firm |
+| Atrenne Computing Solutions | manufacturer, primary NAICS 334111 (computers) | manufacturer, but not of machined parts |
+| Noble Supply & Logistics | not a manufacturer, primary NAICS 339999 | distributor |
+| RTX Corporation | manufacturer, primary NAICS 336412 (aircraft engines) | engine maker winning fastener-coded contracts |
+
+Takeaway: a contract's NAICS code describes what was bought, not what the vendor is. Queries about "manufacturers" should use `company.is_manufacturer` or `company_naics`, not the contract's NAICS alone.
+
