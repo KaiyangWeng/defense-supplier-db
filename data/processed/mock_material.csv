@@ -1,0 +1,12 @@
+material_id,material_name,material_family,data_source
+1,6061-T6 aluminum,Aluminum,MOCK
+2,7075-T6 aluminum,Aluminum,MOCK
+3,1018 steel,Carbon steel,MOCK
+4,4140 steel,Alloy steel,MOCK
+5,304 stainless steel,Stainless steel,MOCK
+6,17-4 PH stainless steel,Stainless steel,MOCK
+7,Delrin (acetal),Plastic,MOCK
+8,PEEK,Plastic,MOCK
+9,Ti-6Al-4V titanium,Titanium,MOCK
+10,Inconel 718,Nickel alloy,MOCK
+11,C360 brass,Copper alloy,MOCK

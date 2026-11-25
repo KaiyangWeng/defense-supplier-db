@@ -1,0 +1,12 @@
+cert_id,cert_code,cert_name,issuing_body,validity_years,data_source
+1,ISO9001,ISO 9001:2015,ISO (via accredited registrar),3,MOCK
+2,AS9100,AS9100D,IAQG (via accredited registrar),3,MOCK
+3,ITAR,ITAR Registration,"U.S. Department of State, DDTC",1,MOCK
+4,CMMC_L1,CMMC Level 1,DoD (annual self-assessment),1,MOCK
+5,CMMC_L2,CMMC Level 2,DoD (C3PAO assessment),3,MOCK
+6,CMMC_L3,CMMC Level 3,DoD (DIBCAC assessment),3,MOCK
+7,NADCAP_HT,Nadcap Heat Treating,Performance Review Institute,2,MOCK
+8,NADCAP_CP,Nadcap Chemical Processing,Performance Review Institute,2,MOCK
+9,NADCAP_NDT,Nadcap Nondestructive Testing,Performance Review Institute,2,MOCK
+10,ISO14001,ISO 14001:2015,ISO (via accredited registrar),3,MOCK
+11,JCP,JCP Certification (DD Form 2345),DLA Joint Certification Program,5,MOCK

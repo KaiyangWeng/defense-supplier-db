@@ -1,0 +1,16 @@
+capability_id,capability_code,capability_name,category,data_source
+1,MILL3,3-axis CNC milling,Machining,MOCK
+2,MILL5,5-axis CNC milling,Machining,MOCK
+3,TURN,CNC turning,Machining,MOCK
+4,SWISS,Swiss-type turning,Machining,MOCK
+5,WEDM,Wire EDM,Machining,MOCK
+6,SEDM,Sinker EDM,Machining,MOCK
+7,GRIND,Surface grinding,Machining,MOCK
+8,WATERJET,Abrasive waterjet cutting,Cutting,MOCK
+9,WELD,TIG welding,Fabrication,MOCK
+10,ANODIZE2,Anodizing (Type II),Finishing,MOCK
+11,ANODIZE3,Hard anodizing (Type III),Finishing,MOCK
+12,PASSIVATE,Passivation,Finishing,MOCK
+13,POWDER,Powder coating,Finishing,MOCK
+14,HEATTREAT,Heat treating,Finishing,MOCK
+15,CMM,CMM inspection,Inspection,MOCK

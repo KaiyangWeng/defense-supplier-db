@@ -206,3 +206,29 @@ Rows per level: 20 sectors, 96 three-digit, 308 four-digit, 689 five-digit, 1,01
 
 Takeaway: a contract's NAICS code describes what was bought, not what the vendor is. Queries about "manufacturers" should use `company.is_manufacturer` or `company_naics`, not the contract's NAICS alone.
 
+
+---
+
+## Mock data (synthetic, AI-assisted)
+
+### 2026-11-24: Generated with `etl/generate_mock.py` (issue #19)
+**Everything in this section is fake.** Every row has `data_source = 'MOCK'`, and every file is named `mock_*.csv`. No real CSV is edited.
+
+- **Why mock:** the public SAM.gov API has no field for required certifications or capabilities (see the SAM section above), and shop capabilities, certifications and bids aren't public. The matching side of the project needs them, so we generate them.
+- **Reproducible:** `random.seed(42)` and a fixed "as of" date of **2026-11-21** (the day of the opportunity snapshot). "Expired" and "open" both mean as of that date. Two runs give byte-identical CSVs.
+- **Shops:** 80 fictional Massachusetts machine shops. UEIs are `MOCK00000001`–`MOCK00000080`, which can't collide with a real UEI (the script checks this against `company.csv`). Names are made from invented words, and the script checks them against every real company name we hold. City/zip pairs are real Massachusetts locations taken from `company.csv`. `cage_code` is blank, and `is_ne_prime_recipient = is_ne_subawardee = 0`.
+- **Shop types:** each shop is generated as a job shop, an aerospace shop or a specialist (EDM, Swiss turning, finishing or grinding). The type controls which certifications, processes and materials it is likely to have. The type itself is not stored.
+- **Reference lists:** 11 certifications (ISO 9001, AS9100D, ITAR registration, CMMC L1–L3, Nadcap HT/CP/NDT, ISO 14001, JCP), 15 capabilities and 11 materials. The standards are real, but which shop "holds" them is fake.
+- **Certifications:** 1–5 per shop. Validity periods are approximate: ISO/AS 3 yr, ITAR 1 yr, CMMC L1 1 yr, L2/L3 3 yr, Nadcap 2 yr, JCP 5 yr. Each certificate has a 15% chance of being expired. CMMC certificates are never dated before 2025 (the CMMC program rule took effect Dec 2024). A shop holds at most one CMMC level.
+- **Capabilities:** each row has `max_part_size_in` and `tolerance_in` (the tightest tolerance the shop holds, ± inches; blank for finishing processes, where it doesn't apply). Materials are in a separate `company_material` table, so the database stays in 3NF.
+- **Requirements:** 120 of the 767 real open, biddable opportunities (`is_open = 1 AND is_biddable = 1`) get mock requirements: 332710: 20, 332721: 6 (all of them), 332722: 30, 336412: 24, 336413: 40. Certification and capability requirements are separate tables. A capability requirement may include `required_tolerance_in`, and a shop meets it only if its own tolerance is at least that tight. **These requirements are not in the real notices.**
+- **ITAR:** `mock_opportunity_itar.csv` flags each opportunity that has mock data (10% chance for 3327xx, 30% for 3364xx). Every ITAR opportunity also requires the ITAR registration. The flag is kept out of `opportunity.csv`.
+- **Built-in zero-match opportunity:** `011b482ceca74b5ca489452d89dc1520` (NAICS 336412) requires wire EDM at ±0.00005 in. The best any mock shop holds is ±0.0001 in, so no shop qualifies. 17 more opportunities end up with zero qualified shops by chance, which gives query 5 something to analyze.
+- **Bids:**
+  - **Pending:** 184 bids on open opportunities, from shops that are qualified or meet at least half the requirements. Qualified shops are 3× as likely to bid.
+  - **Won/lost:** 304 bids on 111 real closed, biddable opportunities (118 were sampled; 7 ITAR ones had no shop with an active ITAR registration, so they got no bids) whose deadlines fell between 2024-11-21 and 2026-11-21, used as past performance. Bidders are shops registered in that NAICS code.
+  - **Winners:** about 65% of these opportunities have one winning mock shop, usually the lowest bid. On the rest, all our shops lost, meaning the award went to someone else.
+  - **These bids, wins and losses are fake.** They are attached only to fictional shops and say nothing about who really won these real notices.
+- **ITAR rule:** no bid breaks the trigger's rule. A bid on an ITAR opportunity comes only from a shop whose ITAR registration was active on the bid date and stays active through 2026-12-21, so a load in December still passes.
+- **Self-check:** the script recomputes the matching (relational division) in Python and refuses to write files unless it finds at least 1 expired certification (22), at least 1 partial match, the designed zero-match opportunity, both won (82) and lost (222) bids, and 0 ITAR violations.
+- **Column names** follow the existing CSV conventions and may be renamed once `sql/schema.sql` (#7) is final.
