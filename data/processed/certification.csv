@@ -1,0 +1,8 @@
+certification_code,certification_name,issuing_body,validity_months,data_source
+AS9100,AS9100D Aerospace Quality Management System,Accredited registrar (IAQG),36,MOCK
+CMMC_L1,CMMC Level 1 (self-assessment),Self-assessment reported to DoD,12,MOCK
+CMMC_L2,CMMC Level 2 (third-party assessment),Authorized C3PAO,36,MOCK
+ISO9001,ISO 9001:2015 Quality Management System,Accredited registrar,36,MOCK
+ITAR_REG,ITAR registration,U.S. State Department (DDTC),12,MOCK
+NADCAP_CP,Nadcap Chemical Processing accreditation,Performance Review Institute,12,MOCK
+NADCAP_HT,Nadcap Heat Treating accreditation,Performance Review Institute,12,MOCK

@@ -206,3 +206,40 @@ Rows per level: 20 sectors, 96 three-digit, 308 four-digit, 689 five-digit, 1,01
 
 Takeaway: a contract's NAICS code describes what was bought, not what the vendor is. Queries about "manufacturers" should use `company.is_manufacturer` or `company_naics`, not the contract's NAICS alone.
 
+
+---
+
+## Mock data (synthetic, not real)
+
+### 2026-11-24: Mock shops, certifications, capabilities, requirements (issue #19)
+- **Why mock:** the public SAM.gov API has no field for an opportunity's required certifications or capabilities (see the SAM.gov entry above), and there is no public data on what small shops are certified for or bid on.
+- **Script:** `etl/generate_mock.py` (run from the repo root). It reads `opportunity.csv`, `company.csv` and `company_sam.csv` but never modifies them, and writes one CSV per mock table to `data/processed/`. `etl/load.py` loads them.
+- **Reproducible:** `random.seed(42)` and a fixed "as of" date of **2026-11-21** (the opportunity download date). "Unexpired" means `expires_date >= 2026-11-21`. Two runs produce byte-identical files.
+- **Every row has `data_source = 'MOCK'`.** Mock shops use fake UEIs `MOCK00000001`–`MOCK00000080`, which cannot match a real 12-character SAM UEI. Their invented names are checked against every company and parent name in `company.csv` and `company_sam.csv`. Certifications, capabilities and bids are attached to mock shops only. Mock shops have no CAGE code.
+
+| File | Rows | Contents |
+|---|---|---|
+| `certification.csv` | 7 | AS9100, ISO9001, ITAR_REG, CMMC_L1, CMMC_L2, NADCAP_HT, NADCAP_CP, with issuing body and typical validity |
+| `capability.csv` | 14 | Machining (3/5-axis milling, CNC and Swiss turning, wire/sinker EDM, grinding, waterjet, thread rolling), finishing (anodizing, passivation, heat treat), CMM inspection, electron-beam welding |
+| `company_mock.csv` | 80 | Fictional Massachusetts shops; same columns as `company.csv`. Town and ZIP are sampled from real MA town/ZIP pairs in `company.csv` (towns only, never a street or company). |
+| `company_naics_mock.csv` | 121 | 1–2 of our 5 NAICS codes per shop, all small businesses |
+| `company_certification.csv` | 205 | 1–5 per shop, with `issued_date` and `expires_date`; **31 (15%) are expired** |
+| `company_capability.csv` | 331 | With `max_part_size_in` and `tolerance_in` (tolerance blank for finishing and inspection) |
+| `opportunity_cert_requirement.csv` | 118 | Required certifications for 60 real open, biddable opportunities |
+| `opportunity_capability_requirement.csv` | 122 | Required capabilities for the same 60 |
+| `opportunity_itar.csv` | 60 | `is_itar_controlled` for those 60 (15 are ITAR). Kept out of `opportunity.csv` so real rows are never mixed with mock values. |
+| `bid.csv` | — | Not generated yet: the bid generator is in progress (#19) |
+
+**Modeling assumptions** (simplified; fine for mock data, but say so if asked):
+- Shops follow five profiles with weights: general job shop 30, aerospace 5-axis 20, Swiss turning 12, fastener 10, engine parts 8. The profile decides likely capabilities, NAICS codes and certifications.
+- Validity: AS9100, ISO 9001 and CMMC Level 2 last 36 months; ITAR registration, CMMC Level 1 and Nadcap 12 months. Real Nadcap cycles can be 12–24 months.
+- AS9100 is built on ISO 9001, so every AS9100 shop also holds an ISO9001 row with the same dates. A CMMC Level 2 shop also holds a Level 1 row. Matching is a literal comparison of codes, so a requirement for ISO9001 is met only by an ISO9001 row.
+- Requirements: 60 open, biddable opportunities (12 for 332710, all 6 for 332721, 15 for 332722, 12 for 336412, 15 for 336413). Each requires one quality certification (always AS9100 for 3364xx), sometimes CMMC or Nadcap, plus 1–3 capabilities typical of its NAICS code. ITAR-controlled opportunities always require ITAR_REG.
+
+**Edge cases (checked by the script on every run):**
+- 31 expired certifications. 80 shop–opportunity pairs would qualify except for an expired certification.
+- Many partial matches: shops meeting some but not all requirements.
+- **19 of 60 opportunities have zero qualified shops.** Two are planted: they require electron-beam welding, which no mock shop has. The other 17 come from rare combinations (for example AS9100 + Nadcap + three capabilities).
+- 41 opportunities have at least one qualified shop. 11 of the 15 ITAR opportunities do, which gives the ITAR trigger demo a shop that is allowed to bid.
+
+**Caution for the presentation:** which opportunities have no qualified shop, and which requirement blocks them (query 7.5), depends on the profile weights and probabilities chosen above. For example, many 332722 fastener opportunities go unmatched only because fastener shops are 10% of the mock shops. These results demonstrate the database, not real supplier gaps. Real-world findings must come from the USAspending and SAM.gov tables.
