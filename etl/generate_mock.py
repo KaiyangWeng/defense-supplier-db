@@ -431,11 +431,121 @@ def build_requirements(world: World, opportunities: list[Row]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Bids: TODO for Rohan (#19)
+# Bids (Rohan, #19)
 # ---------------------------------------------------------------------------
 
+# Invented contract size per NAICS (whole dollars). Fasteners are small buys;
+# engine and airframe parts are larger. Bids on one opportunity cluster around one value.
+BID_VALUE_RANGE = {
+    "332710": (5_000, 150_000),
+    "332721": (2_000, 60_000),
+    "332722": (1_000, 40_000),
+    "336412": (25_000, 900_000),
+    "336413": (10_000, 500_000),
+}
+PAST_BIDS_PER_OPP = (2, 5)        # each closed opportunity gets 2-5 bids
+PENDING_BID_COUNTS = [0, 1, 2, 3, 4]
+PENDING_BID_WEIGHTS = [2, 3, 3, 2, 1]
+SHARE_WITH_MOCK_WINNER = 0.65     # the rest were won by a company outside our mock shops
+SHARE_LOWEST_BID_WINS = 0.75      # DoD often buys on price, but not always
+NAICS_MATCH_WEIGHT = 4            # shops registered in the opportunity's NAICS bid more often
+QUALIFIED_WEIGHT = 4              # qualified shops bid more often than partial matches
+
+
+def random_date_in(start: date, end: date) -> date:
+    """A random date from start to end, inclusive."""
+    return start + timedelta(days=random.randint(0, (end - start).days))
+
+
+def has_usable_window(world: World, notice_id: str) -> bool:
+    """True if the opportunity has both dates and the window is not empty."""
+    opp = world.opportunity[notice_id]
+    if not opp["posted_date"] or not opp["response_deadline_utc"]:
+        return False
+    start, end = world.bid_window(notice_id)
+    return start <= end
+
+
+def pick_weighted_shop(weights: dict[str, float]) -> str | None:
+    """One shop UEI, chosen in proportion to its weight. None if there is no candidate."""
+    if not weights:
+        return None
+    ueis = sorted(weights)
+    return random.choices(ueis, weights=[weights[u] for u in ueis])[0]
+
+
+def opportunity_value(notice_id: str, world: World) -> float:
+    low, high = BID_VALUE_RANGE[world.opportunity[notice_id]["naics_code"]]
+    return random.uniform(low, high)
+
+
+def make_bid(notice_id: str, uei: str, bid_date: date, value: float, outcome: str) -> Row:
+    """One bid row. bid_id is filled in at the end, once the order is final."""
+    amount = round(value * random.uniform(0.85, 1.30))
+    return {"bid_id": "", "notice_id": notice_id, "uei": uei, "bid_date": bid_date.isoformat(),
+            "bid_amount": str(amount), "outcome": outcome, "data_source": MOCK}
+
+
+def generate_past_bids(world: World) -> list[Row]:
+    """Won/lost bids on closed opportunities (past performance for query 7.6)."""
+    # 19 closed opportunities are missing a date or closed before they were posted,
+    # so no bid date fits inside their window. Sample from the rest.
+    usable = [n for n in world.closed_opportunities if has_usable_window(world, n)]
+    chosen = random.sample(usable, k=min(N_CLOSED_OPPS_WITH_BIDS, len(usable)))
+    rows: list[Row] = []
+    for notice_id in sorted(chosen):
+        naics = world.opportunity[notice_id]["naics_code"]
+        weights = {u: NAICS_MATCH_WEIGHT if naics in world.shop_naics[u] else 1
+                   for u in world.shop_ueis()}
+        value = opportunity_value(notice_id, world)
+        start, end = world.bid_window(notice_id)
+        opp_bids = []
+        for _ in range(random.randint(*PAST_BIDS_PER_OPP)):
+            uei = pick_weighted_shop(weights)
+            del weights[uei]  # a shop bids at most once per opportunity
+            opp_bids.append(make_bid(notice_id, uei, random_date_in(start, end), value, "lost"))
+
+        if random.random() < SHARE_WITH_MOCK_WINNER:
+            if random.random() < SHARE_LOWEST_BID_WINS:
+                winner = min(opp_bids, key=lambda b: int(b["bid_amount"]))
+            else:
+                winner = random.choice(opp_bids)
+            winner["outcome"] = "won"
+        rows += opp_bids
+    return rows
+
+
+def generate_pending_bids(world: World) -> list[Row]:
+    """Pending bids on the open opportunities that have requirements."""
+    rows: list[Row] = []
+    for notice_id in world.requirement_opportunities:
+        start, end = world.bid_window(notice_id)
+        value = opportunity_value(notice_id, world)
+        is_itar = notice_id in world.itar_notice_ids
+        already_bid: list[str] = []
+        for _ in range(random.choices(PENDING_BID_COUNTS, weights=PENDING_BID_WEIGHTS)[0]):
+            bid_date = random_date_in(start, end)  # date first, then the shops allowed on it
+            weights: dict[str, float] = {}
+            for uei in world.shop_ueis():
+                if uei in already_bid:
+                    continue
+                if is_itar and not world.has_valid_itar(uei, bid_date):
+                    continue  # the ITAR trigger would reject this bid
+                met, total = world.requirements_met(uei, notice_id, bid_date)
+                if met == total:
+                    weights[uei] = QUALIFIED_WEIGHT
+                elif met > 0:
+                    weights[uei] = 1  # partial matches sometimes bid anyway
+            uei = pick_weighted_shop(weights)
+            if uei is None:
+                continue
+            already_bid.append(uei)
+            rows.append(make_bid(notice_id, uei, bid_date, value, "pending"))
+    return rows
+
+
 def generate_bids(world: World) -> list[Row]:
-    """TODO (Rohan, #19): generate the mock bids. Return a list of dicts with BID_COLUMNS.
+    """Generate the mock bids (Rohan, #19). Returns a list of dicts with BID_COLUMNS.
 
     Columns (all values are strings):
         bid_id       "1", "2", ... in the order you create the rows
@@ -476,7 +586,10 @@ def generate_bids(world: World) -> list[Row]:
     When you run `python etl/generate_mock.py`, check_bids() lists anything that
     breaks these rules and nothing is written until all checks pass.
     """
-    return []
+    bids = generate_past_bids(world) + generate_pending_bids(world)
+    for i, bid in enumerate(bids, start=1):
+        bid["bid_id"] = str(i)
+    return bids
 
 
 # ---------------------------------------------------------------------------
