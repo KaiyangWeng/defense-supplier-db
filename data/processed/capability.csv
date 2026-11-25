@@ -1,0 +1,15 @@
+capability_code,capability_name,category,data_source
+ANODIZE,Anodizing,finishing,MOCK
+EB_WELD,Electron-beam welding,joining,MOCK
+EDM_SINKER,Sinker EDM,machining,MOCK
+EDM_WIRE,Wire EDM,machining,MOCK
+GRIND,Precision grinding,machining,MOCK
+HEAT_TREAT,Heat treating,finishing,MOCK
+INSPECT_CMM,CMM inspection,inspection,MOCK
+MILL_3AX,3-axis CNC milling,machining,MOCK
+MILL_5AX,5-axis CNC milling,machining,MOCK
+PASSIVATE,Passivation,finishing,MOCK
+THREAD_ROLL,Thread rolling,machining,MOCK
+TURN_CNC,CNC turning,machining,MOCK
+TURN_SWISS,Swiss-type turning,machining,MOCK
+WATERJET,Waterjet cutting,machining,MOCK
