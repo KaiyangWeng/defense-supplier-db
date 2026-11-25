@@ -131,7 +131,9 @@ In Workbench, open your local connection and click refresh in the **Schemas** pa
    CREATE DATABASE IF NOT EXISTS defense_supplier_db CHARACTER SET utf8mb4;
    CREATE USER 'dsdb_app'@'localhost' IDENTIFIED BY 'choose-a-password';
    GRANT ALL PRIVILEGES ON defense_supplier_db.* TO 'dsdb_app'@'localhost';
+   GRANT ALL PRIVILEGES ON defense_supplier_db_test.* TO 'dsdb_app'@'localhost';
    ```
+   The second `GRANT` lets `python etl/load.py --test` create its separate test database, `defense_supplier_db_test`.
    Then set `DB_USER=dsdb_app` and that password in `.env`, and run `python etl/check_db.py` (no `--create`).
 3. If neither works, ask in the team chat; resetting the root password takes a few more steps.
 
