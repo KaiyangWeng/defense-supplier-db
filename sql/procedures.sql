@@ -155,3 +155,64 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+
+
+-- =============================================================================
+-- trg_enforce_itar_compliance                                         issue #23
+-- =============================================================================
+-- Purpose:
+--   "Reject a bid on an ITAR-controlled opportunity unless the shop holds a 
+--    valid ITAR registration on the bid date."
+--
+-- Check if the opportunity is ITAR-controlled:
+--   opportunity_itar.is_itar_controlled = 1
+--
+-- If the opportunity is ITAR-controlled, the shop must hold a valid ITAR 
+-- registration on the bid date:  
+--   certification_code = 'ITAR_REG' AND issued_date <= NEW.bid_date AND 
+--   expires_date >= NEW.bid_date
+--
+-- The trigger checks ITAR validity on NEW.bid_date, not CURDATE(). If the 
+--   trigger compares against current date, a shop whose ITAR registration was 
+--   valid when it bid, but has since expired, would be wrongly rejected.
+--
+-- Error (SQLSTATE 45000): controlled opportunity and no valid ITAR registration.
+-- =============================================================================
+
+DROP TRIGGER IF EXISTS trg_enforce_itar_compliance;
+
+DELIMITER $$
+
+CREATE TRIGGER trg_enforce_itar_compliance
+	BEFORE INSERT ON bid
+	FOR EACH ROW
+BEGIN
+    DECLARE v_itar_controlled TINYINT DEFAULT 0;
+    DECLARE v_valid_reg INT DEFAULT 0;
+
+    -- is the opportunity ITAR-controlled? (no row leaves default of 0)
+    SELECT is_itar_controlled
+    INTO v_itar_controlled
+    FROM opportunity_itar
+    WHERE notice_id = NEW.notice_id
+    LIMIT 1;
+    
+    -- if ITAR-controlled, did the shop hold a valid ITAR registration on bid date?
+    IF v_itar_controlled = 1 THEN
+        SELECT COUNT(*)
+        INTO v_valid_reg
+        FROM company_certification
+        WHERE uei = NEW.uei
+          AND certification_code = 'ITAR_REG'
+          AND issued_date <= NEW.bid_date
+          AND expires_date >= NEW.bid_date;
+		    -- reject bid if the shop had no valid ITAR registration on bid date
+        IF v_valid_reg = 0 THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'ITAR violation: shop had no valid ITAR registration on bid date';
+        END IF;
+    END IF;
+END$$
+
+DELIMITER ;
