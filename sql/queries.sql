@@ -53,6 +53,29 @@ WHERE o.notice_id = @notice_id
   )
 ORDER BY c.company_name;
 
+-- ===========================================================================
+--7.2
+-- DOD obligations for transactions grouped by NAICS code, 
+-- excluding entries that are recorded as services
+-- as per their psc entries
+-- ===========================================================================
+SELECT * FROM award_transaction;
+
+SELECT 
+contract_award.naics_code AS "NAICS Code",
+award_transaction.business_size AS "Business Size", 
+SUM(award_transaction.obligation) AS "Total Obligation"
+FROM contract_award
+INNER JOIN award_transaction
+ON contract_award.award_key = award_transaction.award_key
+INNER JOIN psc
+ON contract_award.psc_code = psc.psc_code
+WHERE psc.is_service = 0
+GROUP BY contract_award.naics_code, award_transaction.business_size
+ORDER BY SUM(award_transaction.obligation) ASC, contract_award.naics_code ASC, award_transaction.business_size ASC;
+
+
+
 
 
 -- =============================================================================
@@ -109,8 +132,45 @@ HAVING AVG(a.award_total) > (
     WHERE n.naics_code = a.naics_code    -- correlated: uses the outer row's NAICS
 )
 ORDER BY a.naics_code, supplier_avg_award DESC;
+-- ===================================================================================
 
-
+-- 7.4
+-- Calculates Codes with disproportionate contribution from top 3 awards
+-- Returns Naics codes with top 3 representing more than 50% of transaction award amount
+-- ======================================================================================
+WITH recipient_totals AS (
+    SELECT
+        contract_award.naics_code,
+        contract_award.recipient_uei,
+        SUM(award_transaction.obligation) AS total
+    FROM award_transaction
+    JOIN contract_award ON contract_award.award_key = award_transaction.award_key
+    WHERE contract_award.recipient_uei IS NOT NULL            -- recipient_uei is nullable
+    GROUP BY contract_award.naics_code, contract_award.recipient_uei
+    HAVING SUM(award_transaction.obligation) > 0                  -- positive net totals only
+),
+ranked AS (
+    SELECT
+        naics_code,
+        recipient_uei,
+        total,
+        RANK() OVER (PARTITION BY naics_code ORDER BY total DESC) AS rnk,
+        SUM(total) OVER (PARTITION BY naics_code)                 AS naics_total
+    FROM recipient_totals
+)
+SELECT
+    naics_code.naics_code AS "Naics Code",
+    naics_code.title AS "Title",
+    COUNT(*) AS "Number Of Award Recipients",
+    SUM(CASE WHEN r.rnk <= 3 THEN r.total END) AS "Top 3 Total",
+    MAX(r.naics_total) AS "Total Awarded",
+    ROUND(100 * SUM(CASE WHEN r.rnk <= 3 THEN r.total END) / MAX(r.naics_total), 1)
+    AS "Top 3 Percentage Share"
+FROM ranked AS r
+JOIN naics_code ON naics_code.naics_code = r.naics_code
+GROUP BY r.naics_code, naics_code.title
+HAVING SUM(CASE WHEN r.rnk <= 3 THEN r.total END) > 0.5 * MAX(r.naics_total)
+ORDER BY "Top 3 Total" DESC;
 
 -- =============================================================================
 -- 7.5 Capability gaps:
