@@ -54,14 +54,12 @@ WHERE o.notice_id = @notice_id
 ORDER BY c.company_name;
 
 -- ===========================================================================
---7.2
--- DOD obligations for transactions grouped by NAICS code, 
+-- 7.2
+-- DOD obligations for transactions grouped by NAICS code,
 -- excluding entries that are recorded as services
 -- as per their psc entries
 -- ===========================================================================
-SELECT * FROM award_transaction;
-
-SELECT 
+SELECT
 contract_award.naics_code AS "NAICS Code",
 award_transaction.business_size AS "Business Size", 
 SUM(award_transaction.obligation) AS "Total Obligation"
@@ -309,3 +307,117 @@ LEFT JOIN sole_gap AS sg
    AND sg.uei = g.uei
 GROUP BY g.req_type, g.req_code
 ORDER BY times_only_missing_item DESC, shop_opportunity_pairs_failed DESC;
+
+-- =============================================================================
+-- 7.6 Match ranking (window function):
+-- For every open opportunity, which qualified Massachusetts shops are the
+-- best fit, ranked by match score? Show the top 3 shops per opportunity.
+--
+-- Uses the same 100-point score as the match_shops procedure, but for all
+-- open opportunities at once instead of one notice_id:
+--   40  NAICS match:      the shop is registered under the opportunity's NAICS
+--   40  Past performance: 40 x win rate on decided (won/lost) bids placed
+--                         before the as-of date; 0 if no decided bids
+--   20  Cert headroom:    every required certification is still valid at
+--                         least 90 days after the as-of date
+-- RANK() OVER (PARTITION BY notice_id ...) restarts the ranking for each
+-- opportunity; tied shops share a rank.
+--
+-- Shops, certifications, capabilities, requirements and bids are MOCK data;
+-- opportunity titles and NAICS codes are real (SAM.gov).
+-- =============================================================================
+SET @as_of_date = '2026-11-21';   -- mock data snapshot date
+
+WITH open_opp AS (
+    -- open opportunities that have at least one requirement on file
+    SELECT o.notice_id, o.title, o.naics_code
+    FROM opportunity AS o
+    WHERE o.is_open = 1
+      AND (EXISTS (SELECT 1 FROM opportunity_cert_requirement AS r
+                   WHERE r.notice_id = o.notice_id)
+           OR EXISTS (SELECT 1 FROM opportunity_capability_requirement AS r
+                      WHERE r.notice_id = o.notice_id))
+),
+qualified AS (
+    -- relational division: shops missing no certification and no capability
+    SELECT oo.notice_id, oo.title, oo.naics_code,
+           c.uei, c.company_name
+    FROM open_opp AS oo
+    CROSS JOIN company AS c
+    WHERE c.state_code = 'MA'
+      AND c.data_source = 'MOCK'
+      AND NOT EXISTS (
+            SELECT 1
+            FROM opportunity_cert_requirement AS r
+            WHERE r.notice_id = oo.notice_id
+              AND NOT EXISTS (
+                    SELECT 1
+                    FROM company_certification AS cc
+                    WHERE cc.uei = c.uei
+                      AND cc.certification_code = r.certification_code
+                      AND cc.issued_date <= @as_of_date
+                      AND cc.expires_date >= @as_of_date))
+      AND NOT EXISTS (
+            SELECT 1
+            FROM opportunity_capability_requirement AS r
+            WHERE r.notice_id = oo.notice_id
+              AND NOT EXISTS (
+                    SELECT 1
+                    FROM company_capability AS cp
+                    WHERE cp.uei = c.uei
+                      AND cp.capability_code = r.capability_code))
+),
+bid_record AS (
+    -- each shop's decided bids before the as-of date
+    SELECT b.uei,
+           COUNT(*)                AS decided_bids,
+           SUM(b.outcome = 'won')  AS won_bids
+    FROM bid AS b
+    WHERE b.outcome IN ('won', 'lost')
+      AND b.bid_date < @as_of_date
+    GROUP BY b.uei
+),
+scored AS (
+    SELECT q.notice_id, q.title, q.naics_code, q.uei, q.company_name,
+           -- 40: NAICS match
+           40 * EXISTS (SELECT 1
+                        FROM company_naics AS cn
+                        WHERE cn.uei = q.uei
+                          AND cn.naics_code = q.naics_code) AS naics_points,
+           -- 40: win rate
+           ROUND(40 * COALESCE(br.won_bids / br.decided_bids, 0), 1) AS performance_points,
+           -- 20: earliest required cert expires 90+ days out (or none required)
+           IF(COALESCE((SELECT MIN(cc.expires_date)
+                        FROM opportunity_cert_requirement AS r
+                        JOIN company_certification AS cc
+                          ON cc.certification_code = r.certification_code
+                         AND cc.uei = q.uei
+                        WHERE r.notice_id = q.notice_id),
+                       '9999-12-31') >= DATE_ADD(@as_of_date, INTERVAL 90 DAY),
+              20, 0) AS headroom_points
+    FROM qualified AS q
+    LEFT JOIN bid_record AS br
+        ON br.uei = q.uei
+),
+ranked AS (
+    SELECT s.*,
+           naics_points + performance_points + headroom_points AS match_score,
+           RANK() OVER (PARTITION BY s.notice_id
+                        ORDER BY naics_points + performance_points + headroom_points DESC)
+               AS match_rank,
+           COUNT(*) OVER (PARTITION BY s.notice_id) AS qualified_shops
+    FROM scored AS s
+)
+SELECT notice_id,
+       LEFT(title, 40) AS title,
+       naics_code,
+       qualified_shops,
+       match_rank,
+       company_name,
+       naics_points,
+       performance_points,
+       headroom_points,
+       match_score
+FROM ranked
+WHERE match_rank <= 3
+ORDER BY qualified_shops DESC, notice_id, match_rank, company_name;
