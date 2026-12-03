@@ -168,7 +168,7 @@ FROM ranked AS r
 JOIN naics_code ON naics_code.naics_code = r.naics_code
 GROUP BY r.naics_code, naics_code.title
 HAVING SUM(CASE WHEN r.rnk <= 3 THEN r.total END) > 0.5 * MAX(r.naics_total)
-ORDER BY "Top 3 Total" DESC;
+ORDER BY `Top 3 Total` DESC;   -- backticks name the column; "double quotes" would be a string constant
 
 -- =============================================================================
 -- 7.5 Capability gaps:
