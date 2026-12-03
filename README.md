@@ -7,7 +7,7 @@ A MySQL database that:
 1. **Matches** small Massachusetts machine shops to open Department of Defense (DoD) solicitations they are actually qualified for, based on active certifications and manufacturing capabilities.
 2. **Analyzes** where DoD manufacturing money goes: supplier concentration, sole-source dependencies, and categories with no qualified supplier.
 
-> **Status:** scope finalized and real award data downloaded. The schema, load scripts, and queries are not written yet. This README will be updated as each piece lands.
+> **Status:** complete. A 19-table schema, real and mock data, 6 queries, the `match_shops` stored procedure, and an ITAR trigger.
 
 ## Scope
 
@@ -44,13 +44,38 @@ Finalized on 2026-11-18 (issue #6). The evidence behind each choice is in `docs/
 | [Census NAICS](https://www.census.gov/naics/) | Real | Industry code reference table |
 | `etl/generate_mock.py` | **Mock** | Shop capabilities, certifications, and bids (seeded, so it is reproducible) |
 
-Every synthetic row is traceable as mock through a `data_source` column (values such as `USASPENDING`, `SAM`, `CENSUS`, `MOCK`). Mock companies use obviously fictional names, and mock certifications or bids are never attached to real companies.
+Every row has a `data_source` column with one of two values: `REAL` (USAspending, SAM.gov, Census) or `MOCK` (generated). A table that holds only one kind of data is locked to that value by a CHECK constraint, so mock rows can never be labeled real. Only `company` and `company_naics` hold both. Mock companies use obviously fictional names, and mock certifications or bids are never attached to real companies.
 
-## Schema (planned, about 12 tables)
+## Schema (19 tables)
 
-`naics_code`, `agency`, `company`, `company_naics`, `certification`, `company_certification`, `capability`, `company_capability`, `contract_award`, `opportunity`, `opportunity_requirement`, `bid`
+Defined in `sql/schema.sql`. The EER diagram is in [`docs/eer_diagram.png`](docs/eer_diagram.png) (Workbench model: `docs/eer_diagram.mwb`).
 
-The EER diagram will be at `docs/eer_diagram.png`.
+| Group | Table | Data | What it holds |
+|---|---|---|---|
+| Reference | `naics_code` | REAL | 2022 NAICS industry codes (Census), as a hierarchy |
+| | `psc` | REAL | Product or Service Codes (what was bought) |
+| | `agency` | REAL | DoD sub-agencies (Army, Navy, Air Force, DLA, ...) |
+| | `contracting_office` | REAL | Offices that awarded the contracts |
+| | `certification` | MOCK | Certifications a shop can hold (AS9100, ISO 9001, ITAR registration, CMMC, Nadcap) |
+| | `capability` | MOCK | Manufacturing processes (5-axis milling, CNC turning, anodizing, CMM inspection, ...) |
+| Companies | `company` | REAL + MOCK | Real award recipients and mock Massachusetts shops |
+| | `company_sam` | REAL | SAM.gov registration details for real companies |
+| | `company_naics` | REAL + MOCK | NAICS codes each company is registered under |
+| | `company_certification` | MOCK | Certifications each shop holds, with issue and expiry dates |
+| | `company_capability` | MOCK | Capabilities each shop has, with limits (tolerance, part size) |
+| Spending | `contract_award` | REAL | DoD contract awards (USAspending) |
+| | `award_transaction` | REAL | Individual obligations on each award, FY2022–FY2026; all spending is summed from here |
+| | `subaward` | REAL | Subcontracts received by New England companies under DoD prime contracts |
+| Matching | `opportunity` | REAL | Contract opportunities (SAM.gov) |
+| | `opportunity_cert_requirement` | MOCK | Certifications each opportunity requires |
+| | `opportunity_capability_requirement` | MOCK | Capabilities each opportunity requires |
+| | `opportunity_itar` | MOCK | ITAR flag, kept in its own table so real opportunity rows never carry a fake value |
+| | `bid` | MOCK | Shop bids on opportunities and their outcomes |
+
+## Deliverables
+
+- [`docs/group17_queries_and_output.pdf`](docs/group17_queries_and_output.pdf): the six queries (7.1–7.6), each with its question, SQL, output and finding, plus the `match_shops` call and the ITAR trigger tests
+- `sql/queries.sql`, `sql/procedures.sql`: the queries, the procedure and the trigger as runnable SQL
 
 ## Setup
 
@@ -75,15 +100,20 @@ Requirements: MySQL 8, Python 3, and (only for SAM.gov work) a free SAM.gov API 
    ```
    Add `--create` to create the empty project database if it doesn't exist yet.
 
-## Run order (planned)
+## Run order
 
-1. `sql/schema.sql`: create the tables
-2. `etl/download_*.py`: fetch raw data into `data/raw/`. The USAspending data currently comes from a manual Advanced Search download; the exact settings are in `docs/DATA_CLEANING.md`.
-3. `etl/clean_*.py`: clean and transform into `data/processed/`
-4. `etl/load.py`: load the real data into MySQL
-5. `etl/generate_mock.py`: generate and load the mock data
-6. `sql/procedures.sql`: create stored procedures and triggers
-7. `sql/queries.sql`: run the deliverable queries
+The cleaned CSVs in `data/processed/` are committed, except the two largest (`contract_award.csv` and `award_transaction.csv`). Download `processed_2026-11-21.zip` from Release [`data-processed-2026-11-21`](https://github.com/SijingDeng24/defense-supplier-db/releases/tag/data-processed-2026-11-21) and put those two files in `data/processed/`. Then:
+
+1. `sql/schema.sql`: create the database and the 19 tables
+2. `python etl/load.py`: load the real **and** mock CSVs
+3. `sql/procedures.sql`: create the `match_shops` procedure and the ITAR trigger
+4. `sql/queries.sql`: run the six deliverable queries
+
+**Optional, only needed to rebuild the CSVs:**
+
+- `etl/download_*.py`: fetch raw data into `data/raw/`. The USAspending data comes from a manual Advanced Search download; the exact settings are in `docs/DATA_CLEANING.md`.
+- `etl/clean_*.py`: clean and transform into `data/processed/`
+- `etl/generate_mock.py`: regenerate the mock CSVs (fixed seed, so the output is identical)
 
 ## Repository structure
 

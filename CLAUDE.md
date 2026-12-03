@@ -23,15 +23,15 @@ Seven members with mixed experience. Some are new to GitHub and database design,
 
 | Name | GitHub | Role |
 |---|---|---|
-| Sijing Deng | SijingDeng24 | Mock data and domain modeling, coordination |
-| Rohan Parikh | rohanparikhh | TBD |
-| Hudson Hinckley | hudsonhinckley2-alt | TBD |
-| Myat Hay Thi Ko | ericako7 | TBD |
-| Kaiyang (Kai) Weng | KaiyangWeng | TBD |
-| Yoni Becker | yonibecker | TBD |
-| Thomas (Tom) Byass | TomB29 | TBD |
+| Sijing Deng | SijingDeng24 | Coordination; mock data generator (`etl/generate_mock.py`); multi-file loading in `etl/load.py`; docs; queries PDF revisions |
+| Rohan Parikh | rohanparikhh | Mock bid generator (`generate_bids()`) |
+| Hudson Hinckley | hudsonhinckley2-alt | ETL load script (`etl/load.py`) |
+| Myat Hay Thi Ko | ericako7 | ITAR trigger (`trg_enforce_itar_compliance`) |
+| Kaiyang (Kai) Weng | KaiyangWeng | Data cleaning; SAM.gov data pull; queries 7.1, 7.3, 7.5, 7.6; queries PDF |
+| Yoni Becker | yonibecker | Schema (`sql/schema.sql`); EER diagram; `match_shops` procedure; slides |
+| Thomas (Tom) Byass | TomB29 | Queries 7.2 and 7.4 |
 
-Planned roles: data engineering (ETL), database design (lead), SQL queries and analysis, stored procedure and trigger, mock data, GitHub and documentation (rotating), slides and presenting (everyone).
+Everyone presents.
 
 ## Scope (finalized 2026-11-18, issue #6)
 
@@ -98,7 +98,7 @@ Always check the current official documentation for API endpoints, parameters, r
 
 ## Data integrity rules
 
-- **Never present mock data as real.** Every table or row that is synthetic must be traceable as mock (for example, a `data_source` column with values like `USASPENDING`, `SAM`, `CENSUS`, `MOCK`). The presentation and README must state which data is real and which is mock.
+- **Never present mock data as real.** Every table or row that is synthetic must be traceable as mock (every table has a `data_source` column with the value `REAL` or `MOCK`; tables holding one kind of data are locked to it by a CHECK constraint). The presentation and README must state which data is real and which is mock.
 - Do not invent statistics, company facts, or findings. Claims in the presentation must come from our query output or a cited source.
 - Mock companies must use fictional names. Do not attach fake bids, certifications, or failures to real companies.
 - Log data cleaning decisions (dropped rows, deduplication, how missing values were handled) in `docs/DATA_CLEANING.md`, since messy real data is part of the story.
@@ -109,22 +109,40 @@ Always check the current official documentation for API endpoints, parameters, r
 - "ITAR-controlled" jobs in the mock data are just a boolean flag on a fake opportunity. Never generate realistic technical details for weapons or defense articles.
 - Do not scrape sites that prohibit it; use official APIs and bulk downloads.
 
-## Draft schema (to be refined together)
+## Final schema (19 tables, `sql/schema.sql`)
 
-- `naics_code` (real)
-- `agency` (real: Army, Navy, Air Force, DLA, etc.)
-- `company` (real from SAM entity data for awards analysis; mock for matching shops; flagged by `data_source`)
-- `company_naics` (join)
-- `certification` (AS9100, ISO 9001, ITAR registration, CMMC level, etc.)
-- `company_certification` (join, with `issued_date`, `expires_date`)
-- `capability` (process/machine types)
-- `company_capability` (join, with attributes such as max part size or tolerance)
-- `contract_award` (real from USAspending)
-- `opportunity` (real from SAM.gov, plus mock `itar_controlled` flag if needed)
-- `opportunity_requirement` (required certifications and capabilities; may be split into two join tables)
-- `bid` (mock)
+Reference:
 
-Use proper primary keys, foreign keys, NOT NULL and CHECK constraints, and indexes on join columns. Target third normal form unless there's a clear reason not to.
+- `naics_code` (REAL: 2022 NAICS hierarchy)
+- `psc` (REAL: Product or Service Codes)
+- `agency` (REAL: Army, Navy, Air Force, DLA, etc.)
+- `contracting_office` (REAL)
+- `certification` (MOCK: AS9100, ISO 9001, ITAR registration, CMMC, Nadcap)
+- `capability` (MOCK: process/machine types)
+
+Companies:
+
+- `company` (REAL award recipients + MOCK Massachusetts shops, flagged by `data_source`)
+- `company_sam` (REAL: SAM.gov registration details)
+- `company_naics` (join; REAL + MOCK)
+- `company_certification` (join, MOCK, with `issued_date`, `expires_date`)
+- `company_capability` (join, MOCK, with limits such as tolerance and part size)
+
+Spending:
+
+- `contract_award` (REAL from USAspending)
+- `award_transaction` (REAL: per-action obligations; all spending is summed from here)
+- `subaward` (REAL)
+
+Matching:
+
+- `opportunity` (REAL from SAM.gov)
+- `opportunity_cert_requirement` (join, MOCK: required certifications)
+- `opportunity_capability_requirement` (join, MOCK: required capabilities)
+- `opportunity_itar` (MOCK ITAR flag, in its own table so real opportunity rows never carry a fake value)
+- `bid` (MOCK)
+
+The schema uses primary keys, foreign keys, NOT NULL and CHECK constraints, and indexes on join columns, in third normal form. The reasons for leaving out some foreign keys are in comments in `sql/schema.sql`.
 
 ## Target queries (refine together)
 
