@@ -53,25 +53,30 @@ WHERE o.notice_id = @notice_id
   )
 ORDER BY c.company_name;
 
--- ===========================================================================
--- 7.2
--- DOD obligations for transactions grouped by NAICS code,
--- excluding entries that are recorded as services
--- as per their psc entries
--- ===========================================================================
+-- =============================================================================
+-- 7.2 Spending breakdown:
+-- How much did DoD obligate in each of our 5 NAICS codes over FY2022-2026,
+-- and what share went to small businesses vs. other-than-small businesses?
+--
+-- Spending = SUM(award_transaction.obligation), net of deobligations; we never
+-- use lifetime_obligated_amount. Business size is the contracting officer's
+-- determination recorded on each transaction. All contracts are included
+-- (products and services), matching query 7.4 and docs/DATA_CLEANING.md.
+-- =============================================================================
 SELECT
-contract_award.naics_code AS "NAICS Code",
-award_transaction.business_size AS "Business Size", 
-SUM(award_transaction.obligation) AS "Total Obligation"
-FROM contract_award
-INNER JOIN award_transaction
-ON contract_award.award_key = award_transaction.award_key
-INNER JOIN psc
-ON contract_award.psc_code = psc.psc_code
-WHERE psc.is_service = 0
-GROUP BY contract_award.naics_code, award_transaction.business_size
-ORDER BY SUM(award_transaction.obligation) ASC, contract_award.naics_code ASC, award_transaction.business_size ASC;
-
+    ca.naics_code,
+    n.title,
+    SUM(t.obligation) AS total_obligation,
+    SUM(CASE WHEN t.business_size = 'SMALL BUSINESS' THEN t.obligation ELSE 0 END) AS small_business,
+    SUM(CASE WHEN t.business_size <> 'SMALL BUSINESS' THEN t.obligation ELSE 0 END) AS other_than_small,
+    ROUND(100 * SUM(CASE WHEN t.business_size = 'SMALL BUSINESS' THEN t.obligation ELSE 0 END)
+          / SUM(t.obligation), 1) AS small_business_pct
+FROM award_transaction AS t
+JOIN contract_award AS ca ON ca.award_key = t.award_key
+JOIN naics_code AS n ON n.naics_code = ca.naics_code
+WHERE t.fiscal_year BETWEEN 2022 AND 2026
+GROUP BY ca.naics_code, n.title
+ORDER BY total_obligation DESC;
 
 
 
