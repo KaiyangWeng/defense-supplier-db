@@ -138,8 +138,8 @@ ORDER BY a.naics_code, supplier_avg_award DESC;
 -- ===================================================================================
 
 -- 7.4
--- Calculates Codes with disproportionate contribution from top 3 awards
--- Returns Naics codes with top 3 representing more than 50% of transaction award amount
+-- Which NAICS codes are concentrated? Ranks contractors (recipients) by total
+-- obligations; returns codes where the top 3 contractors receive more than 50%.
 -- ======================================================================================
 WITH recipient_totals AS (
     SELECT
