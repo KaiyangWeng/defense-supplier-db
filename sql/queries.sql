@@ -160,7 +160,7 @@ SELECT
     naics_code.naics_code AS "Naics Code",
     naics_code.title AS "Title",
     COUNT(*) AS "Number Of Award Recipients",
-    SUM(CASE WHEN r.rnk <= 3 THEN r.total END) AS "Top 3 Total",
+    SUM(CASE WHEN r.rnk <= 3 THEN r.total END) AS `Top 3 Total`,
     MAX(r.naics_total) AS "Total Awarded",
     ROUND(100 * SUM(CASE WHEN r.rnk <= 3 THEN r.total END) / MAX(r.naics_total), 1)
     AS "Top 3 Percentage Share"
