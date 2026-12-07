@@ -13,22 +13,22 @@ A MySQL database that:
 
 Finalized on 2026-11-18 (issue #6). The evidence behind each choice is in `docs/DATA_CLEANING.md`.
 
-| Dimension | Decision |
-|---|---|
-| **Real award data** | DoD contracts to recipients located in **New England** (CT, MA, ME, NH, RI, VT), by recipient location |
-| **Shop matching** | **Massachusetts** shops (mock data) |
-| **Time** | FY2022–FY2026. Spending is measured from transaction action dates, because award-level totals are lifetime values. |
-| **Agency** | Department of Defense, all sub-agencies (Army, Navy, Air Force, DLA, and others) |
-| **Award types** | Definitive contracts, purchase orders, delivery orders, BPA calls (IDV parent vehicles excluded) |
+| Dimension           | Decision                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Real award data** | DoD contracts to recipients located in **New England** (CT, MA, ME, NH, RI, VT), by recipient location             |
+| **Shop matching**   | **Massachusetts** shops (mock data)                                                                                |
+| **Time**            | FY2022–FY2026. Spending is measured from transaction action dates, because award-level totals are lifetime values. |
+| **Agency**          | Department of Defense, all sub-agencies (Army, Navy, Air Force, DLA, and others)                                   |
+| **Award types**     | Definitive contracts, purchase orders, delivery orders, BPA calls (IDV parent vehicles excluded)                   |
 
 **NAICS codes (2022 NAICS):**
 
-| Code | Title | Why it's in scope |
-|---|---|---|
-| 332710 | Machine Shops | Anchor code: small CNC job shops |
-| 332721 | Precision Turned Product Manufacturing | Closest neighbor to machine shops |
-| 332722 | Bolt, Nut, Screw, Rivet, and Washer Manufacturing | Large DLA spare-parts spending |
-| 336412 | Aircraft Engine and Engine Parts Manufacturing | Where most DoD machining money goes |
+| Code   | Title                                                      | Why it's in scope                          |
+| ------ | ---------------------------------------------------------- | ------------------------------------------ |
+| 332710 | Machine Shops                                              | Anchor code: small CNC job shops           |
+| 332721 | Precision Turned Product Manufacturing                     | Closest neighbor to machine shops          |
+| 332722 | Bolt, Nut, Screw, Rivet, and Washer Manufacturing          | Large DLA spare-parts spending             |
+| 336412 | Aircraft Engine and Engine Parts Manufacturing             | Where most DoD machining money goes        |
 | 336413 | Other Aircraft Parts and Auxiliary Equipment Manufacturing | Airframe parts made by precision suppliers |
 
 **Considered and excluded:** 333514 (dies, tools, jigs, fixtures), 332813 (electroplating, anodizing), and 333511 (industrial molds). Each had too little DoD spending, even across New England. Finishing processes such as anodizing are modeled as shop **capabilities** instead, because NAICS classifies a shop by the product it makes, not by its finishing steps.
@@ -37,12 +37,12 @@ Finalized on 2026-11-18 (issue #6). The evidence behind each choice is in `docs/
 
 ## Data sources: real vs. mock
 
-| Source | Type | What it provides |
-|---|---|---|
-| [USAspending.gov](https://www.usaspending.gov/) | Real | Historical DoD contract awards |
-| [SAM.gov](https://sam.gov/) | Real | Contract opportunities and entity registrations (CAGE codes, business size) |
-| [Census NAICS](https://www.census.gov/naics/) | Real | Industry code reference table |
-| `etl/generate_mock.py` | **Mock** | Shop capabilities, certifications, and bids (seeded, so it is reproducible) |
+| Source                                          | Type     | What it provides                                                            |
+| ----------------------------------------------- | -------- | --------------------------------------------------------------------------- |
+| [USAspending.gov](https://www.usaspending.gov/) | Real     | Historical DoD contract awards                                              |
+| [SAM.gov](https://sam.gov/)                     | Real     | Contract opportunities and entity registrations (CAGE codes, business size) |
+| [Census NAICS](https://www.census.gov/naics/)   | Real     | Industry code reference table                                               |
+| `etl/generate_mock.py`                          | **Mock** | Shop capabilities, certifications, and bids (seeded, so it is reproducible) |
 
 Every row has a `data_source` column with one of two values: `REAL` (USAspending, SAM.gov, Census) or `MOCK` (generated). A table that holds only one kind of data is locked to that value by a CHECK constraint, so mock rows can never be labeled real. Only `company` and `company_naics` hold both. Mock companies use obviously fictional names, and mock certifications or bids are never attached to real companies.
 
@@ -50,27 +50,27 @@ Every row has a `data_source` column with one of two values: `REAL` (USAspending
 
 Defined in `sql/schema.sql`. The EER diagram is in [`docs/eer_diagram.png`](docs/eer_diagram.png) (Workbench model: `docs/eer_diagram.mwb`).
 
-| Group | Table | Data | What it holds |
-|---|---|---|---|
-| Reference | `naics_code` | REAL | 2022 NAICS industry codes (Census), as a hierarchy |
-| | `psc` | REAL | Product or Service Codes (what was bought) |
-| | `agency` | REAL | DoD sub-agencies (Army, Navy, Air Force, DLA, ...) |
-| | `contracting_office` | REAL | Offices that awarded the contracts |
-| | `certification` | MOCK | Certifications a shop can hold (AS9100, ISO 9001, ITAR registration, CMMC, Nadcap) |
-| | `capability` | MOCK | Manufacturing processes (5-axis milling, CNC turning, anodizing, CMM inspection, ...) |
-| Companies | `company` | REAL + MOCK | Real award recipients and mock Massachusetts shops |
-| | `company_sam` | REAL | SAM.gov registration details for real companies |
-| | `company_naics` | REAL + MOCK | NAICS codes each company is registered under |
-| | `company_certification` | MOCK | Certifications each shop holds, with issue and expiry dates |
-| | `company_capability` | MOCK | Capabilities each shop has, with limits (tolerance, part size) |
-| Spending | `contract_award` | REAL | DoD contract awards (USAspending) |
-| | `award_transaction` | REAL | Individual obligations on each award, FY2022–FY2026; all spending is summed from here |
-| | `subaward` | REAL | Subcontracts received by New England companies under DoD prime contracts |
-| Matching | `opportunity` | REAL | Contract opportunities (SAM.gov) |
-| | `opportunity_cert_requirement` | MOCK | Certifications each opportunity requires |
-| | `opportunity_capability_requirement` | MOCK | Capabilities each opportunity requires |
-| | `opportunity_itar` | MOCK | ITAR flag, kept in its own table so real opportunity rows never carry a fake value |
-| | `bid` | MOCK | Shop bids on opportunities and their outcomes |
+| Group     | Table                                | Data        | What it holds                                                                         |
+| --------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------- |
+| Reference | `naics_code`                         | REAL        | 2022 NAICS industry codes (Census), as a hierarchy                                    |
+|           | `psc`                                | REAL        | Product or Service Codes (what was bought)                                            |
+|           | `agency`                             | REAL        | DoD sub-agencies (Army, Navy, Air Force, DLA, ...)                                    |
+|           | `contracting_office`                 | REAL        | Offices that awarded the contracts                                                    |
+|           | `certification`                      | MOCK        | Certifications a shop can hold (AS9100, ISO 9001, ITAR registration, CMMC, Nadcap)    |
+|           | `capability`                         | MOCK        | Manufacturing processes (5-axis milling, CNC turning, anodizing, CMM inspection, ...) |
+| Companies | `company`                            | REAL + MOCK | Real award recipients and mock Massachusetts shops                                    |
+|           | `company_sam`                        | REAL        | SAM.gov registration details for real companies                                       |
+|           | `company_naics`                      | REAL + MOCK | NAICS codes each company is registered under                                          |
+|           | `company_certification`              | MOCK        | Certifications each shop holds, with issue and expiry dates                           |
+|           | `company_capability`                 | MOCK        | Capabilities each shop has, with limits (tolerance, part size)                        |
+| Spending  | `contract_award`                     | REAL        | DoD contract awards (USAspending)                                                     |
+|           | `award_transaction`                  | REAL        | Individual obligations on each award, FY2022–FY2026; all spending is summed from here |
+|           | `subaward`                           | REAL        | Subcontracts received by New England companies under DoD prime contracts              |
+| Matching  | `opportunity`                        | REAL        | Contract opportunities (SAM.gov)                                                      |
+|           | `opportunity_cert_requirement`       | MOCK        | Certifications each opportunity requires                                              |
+|           | `opportunity_capability_requirement` | MOCK        | Capabilities each opportunity requires                                                |
+|           | `opportunity_itar`                   | MOCK        | ITAR flag, kept in its own table so real opportunity rows never carry a fake value    |
+|           | `bid`                                | MOCK        | Shop bids on opportunities and their outcomes                                         |
 
 ## Deliverables
 
@@ -114,6 +114,23 @@ The cleaned CSVs in `data/processed/` are committed, except the two largest (`co
 - `etl/download_*.py`: fetch raw data into `data/raw/`. The USAspending data comes from a manual Advanced Search download; the exact settings are in `docs/DATA_CLEANING.md`.
 - `etl/clean_*.py`: clean and transform into `data/processed/`
 - `etl/generate_mock.py`: regenerate the mock CSVs (fixed seed, so the output is identical)
+
+## Web app
+
+A Streamlit app in `app/` puts the database behind four pages: a spending
+dashboard (queries 7.2–7.4), contract-to-shops matching (`match_shops`),
+shop-to-contracts matching with one-requirement gaps, and a bid form that
+runs the ITAR trigger live (test mode rolls the bid back).
+
+1. Load the database first (see _Running the project_ above).
+2. Create the app's limited MySQL user once: edit the password in
+   `sql/app_user.sql`, run `mysql -u root -p < sql/app_user.sql`, and set
+   `APP_DB_USER` / `APP_DB_PASSWORD` in `.env`.
+3. `pip install -r requirements.txt`
+4. `streamlit run app/Home.py`, then open http://localhost:8501
+
+Shops, certifications, requirements and bids are mock data; spending and
+contract notices are real (USAspending.gov, SAM.gov).
 
 ## Repository structure
 
