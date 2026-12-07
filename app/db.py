@@ -25,8 +25,8 @@ def get_connection() -> mysql.connector.MySQLConnection:
     """Open a new connection to the project database."""
     return mysql.connector.connect(
         host=os.getenv("DB_HOST", "localhost"),
-        user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
+        user=os.getenv("APP_DB_USER") or os.getenv("DB_USER", "root"),
+        password=os.getenv("APP_DB_PASSWORD") or os.getenv("DB_PASSWORD", ""),
         database=os.getenv("DB_NAME", "defense_supplier_db"),
     )
 
