@@ -119,14 +119,15 @@ total, small = share["total"].sum(), share["small"].sum()
 m1, m2, m3 = st.columns(3)
 m1.metric("Total DoD spending", money(total))
 m2.metric("Share to small businesses", f"{100 * small / total:.1f}%")
-m3.metric("Industry codes where the top 3 take over half", f"{int((share['top3_share'] > 50).sum())} of 5")
+m3.metric("Codes where the top 3 take over half", f"{int((share['top3_share'] > 50).sum())} of 5")
 
 # Small-business share by industry (query 7.2)
 st.subheader("Small businesses win machine-shop work, but almost none of the money")
 share["group"] = share["pct"].apply(lambda p: "Under 10%" if p < 10 else "10% or more")
 bars = alt.Chart(share).mark_bar().encode(
     x=alt.X("pct:Q", title="Small-business share of spending (%)", scale=alt.Scale(domain=[0, 100])),
-    y=alt.Y("label:N", sort="-x", title=None),
+        y=alt.Y("label:N", sort=alt.EncodingSortField(field="pct", order="descending"), title=None,
+            axis=alt.Axis(labelLimit=400)),
     color=alt.Color("group:N", scale=alt.Scale(domain=["10% or more", "Under 10%"], range=[BLUE, ORANGE]),
                     legend=None),
     tooltip=[alt.Tooltip("label:N", title="Industry"), alt.Tooltip("pct:Q", title="Small business %", format=".1f")],
