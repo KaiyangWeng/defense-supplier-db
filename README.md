@@ -2,7 +2,7 @@
 
 A MySQL database and Streamlit web app that matches small Massachusetts machine shops to Department of Defense (DoD) contract opportunities they are qualified for, and analyzes where DoD manufacturing money goes in New England.
 
-*Team project (7 members) for CS 3200 Introduction to Databases, Northeastern University, Fall 2026.*
+*Team project (7 members).*
 
 ## Highlights
 
