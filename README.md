@@ -21,7 +21,7 @@ MySQL 8 · SQL (stored procedures, triggers) · Python · Streamlit · MySQL Wor
 
 - Collected contract opportunity and entity registration data from the SAM.gov API
 - Cleaned raw government data and prepared it for loading
-- Wrote the deliverable SQL queries and compiled the queries-and-output report
+- Wrote all six deliverable SQL queries (7.1–7.6) and compiled the queries-and-output report
 
 The full team is listed at the bottom.
 
@@ -118,7 +118,7 @@ Requirements: MySQL 8, Python 3, and (only for SAM.gov work) a free SAM.gov API 
 
 ## Run order
 
-The cleaned CSVs in `data/processed/` are committed, except the two largest (`contract_award.csv` and `award_transaction.csv`). Download `processed_2026-11-21.zip` from Release [`data-processed-2026-11-21`](https://github.com/SijingDeng24/defense-supplier-db/releases/tag/data-processed-2026-11-21) and put those two files in `data/processed/`. Then:
+The cleaned CSVs in `data/processed/` are committed, except the two largest (`contract_award.csv` and `award_transaction.csv`). Download `processed_2026-11-21.zip` from Release [`data-processed-2026-11-21`](https://github.com/KaiyangWeng/defense-supplier-db/releases/tag/data-processed-2026-11-21) and put those two files in `data/processed/`. Then:
 
 1. `sql/schema.sql`: create the database and the 19 tables
 2. `python etl/load.py`: load the real **and** mock CSVs
@@ -138,7 +138,7 @@ dashboard (queries 7.2–7.4), contract-to-shops matching (`match_shops`),
 shop-to-contracts matching with one-requirement gaps, and a bid form that
 runs the ITAR trigger live (test mode rolls the bid back).
 
-1. Load the database first (see _Running the project_ above).
+1. Load the database first (see _Run order_ above).
 2. Create the app's limited MySQL user once: edit the password in
    `sql/app_user.sql`, run `mysql -u root -p < sql/app_user.sql`, and set
    `APP_DB_USER` / `APP_DB_PASSWORD` in `.env`.
