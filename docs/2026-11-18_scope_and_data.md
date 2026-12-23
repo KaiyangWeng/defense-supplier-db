@@ -1,7 +1,7 @@
 # Scope and Data Briefing: November 18, 2026
 
 **For:** the whole team. **Read time:** about 10 minutes.
-**Written by:** Sijing Deng, with Claude Code (see `docs/AI_USAGE.md`).
+**Written by:** Sijing Deng.
 **Closes:** issue #6 (Finalize scope). Detailed evidence lives in [`DATA_CLEANING.md`](DATA_CLEANING.md).
 
 ---

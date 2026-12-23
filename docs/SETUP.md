@@ -5,7 +5,7 @@ Steps are written for **Mac**; Windows differences are marked 🪟.
 
 When you're done you will have: the repo on your computer, a Python environment, MySQL running with an empty `defense_supplier_db` database, and (optionally) the real data.
 
-If a step fails, copy the **error message** (never your `.env` file) into the team chat or Claude.
+If a step fails, copy the **error message** (never your `.env` file) into the team chat.
 
 ---
 

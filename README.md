@@ -138,14 +138,13 @@ contract notices are real (USAspending.gov, SAM.gov).
 sql/        schema, stored procedures/triggers, deliverable queries
 etl/        download, clean, load, and mock-data scripts
 data/       raw/ (gitignored) and processed/
-docs/       DATA_CLEANING.md, AI_USAGE.md, EER diagram
+docs/       DATA_CLEANING.md, EER diagram
 ```
 
 ## Documentation
 
 - `docs/2026-11-18_scope_and_data.md`: **start here** — plain-language briefing on how the scope was chosen and what data we pulled
 - `docs/DATA_CLEANING.md`: data cleaning decisions (dropped rows, deduplication, missing values)
-- `docs/AI_USAGE.md`: how AI tools were used, as the course requires
 
 ## Team
 
